@@ -327,7 +327,7 @@ searchLights()._init({
 
 #### Example: spreading the searchlights out
 
-This shows a callback adding to what the plugin does. Each time the pointer moves, the plugin moves the searchlights to it, then `fnPtrMoveCallbk` spreads them out in a ring around it. They come back together when the pointer pauses.
+This uses a callback to arrange any number of searchlights evenly in a ring around the pointer. They come together when the pointer stops moving.
 
 ```javascript
 const iDistance = 60
