@@ -16,6 +16,24 @@ const fire = (type, init = {}, target = document.body) => {
 const getOne = () => document.querySelector('.one')
 const rect = (left, top, right, bottom) => () => ({ left, top, right, bottom })
 
+// jsdom can't work out CSS positions, so stand in for the browser with percentages
+const PERCENT = /^(-?[\d.]+)% (-?[\d.]+)%$/
+const supports = (_, s) => s === 'center' || PERCENT.test(s)
+const getComputedStyle = window.getComputedStyle
+const getStyle = (el) => {
+    const oBox = el.parentElement?.style
+    if (oBox?.visibility === 'hidden') {
+        return {
+            left: `${(parseFloat(el.style.left) / 100) * parseFloat(oBox.width)}px`,
+            top: `${(parseFloat(el.style.top) / 100) * parseFloat(oBox.height)}px`,
+        }
+    }
+    const { backgroundPosition: sPosition } = el.style
+    if (!sPosition) return getComputedStyle(el)
+    const [, x, y] = PERCENT.exec(sPosition) ?? [0, 50, 50]
+    return { backgroundPositionX: `${x}%`, backgroundPositionY: `${y}%` }
+}
+
 let aInstances
 const create = () => {
     const sl = window.searchLights()
@@ -26,6 +44,8 @@ const create = () => {
 beforeEach(() => {
     aInstances = []
     vi.useFakeTimers()
+    vi.stubGlobal('CSS', { supports })
+    vi.stubGlobal('getComputedStyle', getStyle)
     document.body.innerHTML = ''
     // The window is 1024 by 768 in jsdom, and the page is taller
     document.body.getBoundingClientRect = rect(0, 0, 1024, 2000)
@@ -82,7 +102,7 @@ describe('when the pointer leaves', () => {
     })
 
     it('fades when the setting makes no sense', () => {
-        for (const leave of ['25%', 'left top', '10px 20px', '', 5]) {
+        for (const leave of ['banana', '25% 10% 5%', '', 5]) {
             expect(leaveFrom({ leave }).hidden).toBe(true)
             aInstances.pop()._destroy()
         }
@@ -144,6 +164,38 @@ describe('when the pointer leaves', () => {
         fire('pointermove', { clientX: 5, clientY: 6 })
         window.dispatchEvent(new Event('resize'))
         expect(getOne().style.translate).toBe('5px 6px')
+    })
+
+    it('keeps its position when the parent changes size', () => {
+        let fnResize
+        const disconnect = vi.fn()
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(fn) {
+                    fnResize = fn
+                }
+                observe() {}
+                disconnect = disconnect
+            }
+        )
+        const sl = create()._init(one({ leave: 'center' }))
+        const { style } = getOne()
+        const resize = (iHeight) => {
+            document.body.getBoundingClientRect = rect(0, 0, 1024, iHeight)
+            fnResize()
+            return [style.translate, style.transitionDuration]
+        }
+        const readyState = vi.spyOn(document, 'readyState', 'get')
+        readyState.mockReturnValue('interactive')
+        expect(resize(400)).toEqual(['512px 200px', '0ms'])
+        readyState.mockRestore()
+        expect(resize(600)).toEqual(['512px 300px', '2500ms'])
+
+        fire('pointermove', { clientX: 5, clientY: 6 })
+        expect(resize(400)[0]).toBe('5px 6px')
+        sl._destroy()
+        expect(disconnect).toHaveBeenCalled()
     })
 
     it('stops listening to the window after _destroy()', () => {

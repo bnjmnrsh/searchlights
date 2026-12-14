@@ -154,14 +154,24 @@ The `leave` setting decides what a searchlight does when the pointer leaves the 
 | `'fade'` | It fades out where it is, and fades back in when the pointer returns. This is the default. |
 | `'stay'` | It stays where it is. |
 | `'center'` | It drifts back to the centre of the parent element. |
-| `'25% 75%'` | It drifts back to this position: the distance from the left of the parent element, then from the top. |
+| Any other position | It drifts back to that position in the parent element. |
 
-Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. `drift` sets how long they take to get there.
+Positions are written as they are for the CSS [`object-position`](https://developer.mozilla.org/en-US/docs/Web/CSS/object-position) property, so they can use any CSS unit and start from any side:
+
+| Example | Where the middle of the searchlight goes |
+| --- | --- |
+| `'25% 75%'` | A quarter of the way across, and three quarters of the way down |
+| `'120px 4em'` | 120 pixels from the left, and 4em from the top |
+| `'right 10vw bottom 20%'` | 10vw from the right, and 20% from the bottom |
+| `'left'` | On the left edge, halfway down |
+| `'calc(50% - 100px) 50%'` | 100 pixels to the left of the centre |
+
+Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there.
 
 ```javascript
 searchLights()._init({
     options: {
-        leave: '25% 75%',
+        leave: 'right 150px bottom 20%',
         drift: 4000,
     },
 })
@@ -203,7 +213,7 @@ If an SVG file has several paths, join their data together with spaces. Only the
 | `options.timing` | `int` | `90` | Sets the inline CSS `transition-duration` of searchlight elements in milliseconds. When setting up custom pointers, use varying `timing` values to create different effects. |
 | `options.zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
 | `options.shape` | `string` | `undefined` | SVG path data for the [shape](#shapes) of searchlight elements. They are circles if this is not set. |
-| `options.leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or a position such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
+| `options.leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
 | `options.drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
 | `options.aSrchLtElsOpts` | `array` | `_Defaults.aSrchLtElsOpts` | An array of individual searchlight element setting objects used to add searchlight elements to the DOM dynamically. Anything not specifically set is taken from the top-level `options` above. Each entry can hold any `options` property for fine control. Keep in mind that the only "required" per-element property is `color`. Without a valid CSS color value, the searchlight elements will be drawn in black, which is invisible with the default `screen` blend mode. |
 
