@@ -2,7 +2,9 @@
 
 A fun little project to experiment with `mix-blend-mode` and drawing with `CanvasRenderingContext2D`.
 
-There are two demos on CodePen:
+**[Try the live demo](https://bnjmnrsh-projs.github.io/searchlights/)**
+
+There are also two earlier demos on CodePen, which use an older version of the plugin:
 - using [DOM `<canvas>` elements for configuration](https://codepen.io/bnjmnrsh/pen/XWGpaLV)
 - using [JavaScript Objects for configuration](https://codepen.io/bnjmnrsh/pen/eYXgGjL)
 
@@ -98,7 +100,7 @@ If your own code works with the position of a searchlight, this means:
 | Offset it from the pointer | Set `transform`, keeping the `-50%` that centres it: `transform: translate(calc(-50% + 20px), -50%)`. There is a [full example](#example-spreading-the-searchlights-out) below. |
 | Move it yourself | Replace the `fnFollowPtr` [method](#replacing-methods). A `translate` you set yourself is overwritten the next time the pointer moves. |
 
-Versions up to 0.0.3 set `left` and `top` instead.
+Versions before 0.1.0 set `left` and `top` instead.
 
 ## Configurations
 
