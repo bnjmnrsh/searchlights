@@ -22,9 +22,9 @@ describe('test if _build(), _destroy(), and bug fixes work', () => {
     })
 
     it('test if searchLights()._build() appends elements to a target node', () => {
-        const els = `<canvas class="searchlight dom-api" data-color="red" data-blend="normal" data-dia="20" data-blur="3" data-timing="900" data-food="tacos" data-z="1" hidden></canvas>
-        <canvas class="searchlight dom-api" data-color="rgb(0,0,255)" data-blend="exclusion" data-dia="70" data-blur="3" data-easing="ease-out" data-timing="500" data-opacity="1" hidden></canvas>
-        <canvas class="searchlight dom-api" data-color="green" data-blend="exclusion" data-dia="70" data-blur="3" data-easing="ease-out" data-timing="90" data-opacity="1" hidden></canvas>`
+        const els = `<canvas class="searchlight dom-api" data-sl-color="red" data-sl-blend="normal" data-sl-dia="20" data-sl-blur="3" data-sl-timing="900" data-sl-food="tacos" data-sl-z="1" hidden></canvas>
+        <canvas class="searchlight dom-api" data-sl-color="rgb(0,0,255)" data-sl-blend="exclusion" data-sl-dia="70" data-sl-blur="3" data-sl-easing="ease-out" data-sl-timing="500" data-sl-opacity="1" hidden></canvas>
+        <canvas class="searchlight dom-api" data-sl-color="green" data-sl-blend="exclusion" data-sl-dia="70" data-sl-blur="3" data-sl-easing="ease-out" data-sl-timing="90" data-sl-opacity="1" hidden></canvas>`
 
         const htmlTemp = document.createElement('div')
         htmlTemp.innerHTML = els
@@ -76,10 +76,10 @@ describe('test if _build(), _destroy(), and bug fixes work', () => {
             },
         })
         const canvas = document.querySelector('.zero-test')
-        expect(canvas.dataset.blur).toBe('0')
-        expect(canvas.dataset.timing).toBe('0')
-        expect(canvas.dataset.opacity).toBe('0')
-        expect(canvas.dataset.zindex).toBe('0')
+        expect(canvas.dataset.slBlur).toBe('0')
+        expect(canvas.dataset.slTiming).toBe('0')
+        expect(canvas.dataset.slOpacity).toBe('0')
+        expect(canvas.dataset.slZindex).toBe('0')
         slZero._destroy()
     })
 })

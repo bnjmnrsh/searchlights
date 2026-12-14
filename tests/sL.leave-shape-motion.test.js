@@ -110,7 +110,7 @@ describe('when the pointer leaves', () => {
 
     it('can be set for all of them, or with data attributes', () => {
         document.body.innerHTML =
-            '<canvas class="searchlight a"></canvas><canvas class="searchlight b" data-leave="50% 0%"></canvas>'
+            '<canvas class="searchlight a"></canvas><canvas class="searchlight b" data-sl-leave="50% 0%"></canvas>'
         create()._init({ options: { leave: '0% 0%' } })
         const translate = (s) => document.querySelector(s).style.translate
         expect([translate('.a'), translate('.b')]).toEqual([
