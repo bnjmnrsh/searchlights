@@ -74,12 +74,6 @@ export default function searchLights() {
      * Checks if the browser reports supporting mix-blend-mode.
      * Adds the class "mix-blend-mode" to body if the browser supports it.
      *
-     * A JS-based test is necessary here as IE11 doesn't support mix-blend-mode, nor does it
-     * support @supports.
-     *
-     * Note Safari has partial support, and will return true, despite not supporting the following:
-     * hue, saturation, color, and luminosity
-     *
      * https://caniuse.com/css-mixblendmode
      *
      * @returns {boolean}
@@ -110,7 +104,7 @@ export default function searchLights() {
 .mix-blend-mode ${sL.sTargetClass} {
     position: absolute;
     pointer-events: none;
-    will-change: transform, opacity, left, top;
+    will-change: translate, opacity;
 }`
         _nBaseStyleEl.setAttribute('srchlts', '')
         document.head.insertAdjacentElement('afterbegin', _nBaseStyleEl)
@@ -202,12 +196,12 @@ export default function searchLights() {
     }
 
     /**
-     * Convert the pointer's position into left and top values for an element.
+     * Convert the pointer's position into coordinates for an element.
      * These are relative to its nearest positioned ancestor, or the page if there isn't one.
      *
      * @param {event object} e
      * @param {Element} el
-     * @returns {object} { left, top }
+     * @returns {object} { x, y }
      */
     const _fnGetPosition = function (e, el) {
         let n = el.parentElement
@@ -221,12 +215,12 @@ export default function searchLights() {
                 // The rect of the page's own scroller already includes its scroll
                 const bIsPage = n === document.scrollingElement
                 return {
-                    left:
+                    x:
                         e.clientX -
                         oRect.left -
                         n.clientLeft +
                         (bIsPage ? 0 : n.scrollLeft),
-                    top:
+                    y:
                         e.clientY -
                         oRect.top -
                         n.clientTop +
@@ -235,7 +229,7 @@ export default function searchLights() {
             }
             n = n.parentElement
         }
-        return { left: e.pageX, top: e.pageY }
+        return { x: e.pageX, y: e.pageY }
     }
 
     /**
@@ -271,6 +265,8 @@ export default function searchLights() {
      * @param {event object} e
      */
     const _fnPointerEnter = function (e) {
+        // Move to the pointer while still hidden, so they don't slide in from elsewhere
+        sL.m.fnFollowPtr(e, sL._data._nlSrchLtsEls)
         sL.m.fnSrchLtElsShow(sL._data._nlSrchLtsEls, e, sL)
         sL.fnPtrEnterCallbk(e, sL)
     }
@@ -398,7 +394,9 @@ export default function searchLights() {
     sL.m = {}
 
     /**
-     * Follow the pointer
+     * Follow the pointer.
+     * Moving elements with translate, rather than left and top,
+     * means the browser doesn't have to redo the page's layout for every frame.
      *
      * @param {event object} e
      * @param {nodeList} nl
@@ -409,8 +407,7 @@ export default function searchLights() {
         // Measure everything before moving anything, to avoid needless reflows
         const aPositions = [...nl].map((el) => _fnGetPosition(e, el))
         nl.forEach(function (el, i) {
-            el.style.left = aPositions[i].left + 'px'
-            el.style.top = aPositions[i].top + 'px'
+            el.style.translate = `${aPositions[i].x}px ${aPositions[i].y}px`
         })
         sL.m.fnSrchLtElsShow(nl, e, sL)
     }
@@ -528,11 +525,26 @@ export default function searchLights() {
         if (!ctx?.canvas) return
 
         const { dia, blur, color } = oSettings
+        // Safari doesn't support ctx.filter, so for soft edges we draw the circle
+        // out of sight to the left of the canvas, leaving only its blurred shadow in view.
+        const iOffset = ctx.canvas.width * 2
+
+        // Reading fillStyle back gives us black if color is missing or invalid
         ctx.fillStyle = color
-        // Not every browser supports filter: don't create a property that does nothing
-        if ('filter' in ctx) ctx.filter = 'blur(' + blur + 'px)'
+        ctx.shadowColor = ctx.fillStyle
+        // The shadow of a see-through shape would be fainter than its color
+        ctx.fillStyle = '#000'
+        // A shadow is half as soft as the same value of blur()
+        ctx.shadowBlur = blur * 2
+        ctx.shadowOffsetX = iOffset
         ctx.beginPath()
-        ctx.arc(dia / 2 + blur, dia / 2 + blur, dia / 2, 0, Math.PI * 2)
+        ctx.arc(
+            dia / 2 + blur - iOffset,
+            dia / 2 + blur,
+            dia / 2,
+            0,
+            Math.PI * 2
+        )
         ctx.closePath()
         ctx.fill()
     }
@@ -590,13 +602,15 @@ export default function searchLights() {
 
     /**
      * Adjusts the style property of a srchLt element so that the cursor is centered over it by default.
-     * Uses translate3d in order to trigger hardware acceleration.
+     * Elements start at the top left of their positioned ancestor, and are moved from there.
      *
      * @param {Element} n
      */
     sL.m.fnCenterOnPtr = function (n) {
         if (!_fnIsDOM(n)) return
-        n.style.transform = 'translate3d(-50%, -50%, 0)'
+        n.style.left = '0'
+        n.style.top = '0'
+        n.style.transform = 'translate(-50%, -50%)'
     }
 
     /**
@@ -731,7 +745,7 @@ export default function searchLights() {
         // Destroy any preexisting initialisation
         sL._destroy()
 
-        // Bail if browser doesn't support blending modes (see notes on Safari)
+        // Bail if browser doesn't support blending modes
         if (!_fnSupportsBlend()) return sL
 
         // Merge Defaults and user options into new sL.settings object

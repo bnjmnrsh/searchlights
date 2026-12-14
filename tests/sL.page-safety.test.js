@@ -202,7 +202,60 @@ describe('showing and hiding', () => {
         box.dispatchEvent(
             new MouseEvent('pointermove', { clientX: 130, clientY: 70 })
         )
-        const { left, top } = document.querySelector('.one').style
-        expect([left, top]).toEqual(['30px', '20px'])
+        expect(document.querySelector('.one').style.translate).toBe('30px 20px')
+    })
+
+    it('is already at the pointer when it first appears', () => {
+        const el = setup()
+        let sTranslate
+        const removeAttribute = el.removeAttribute.bind(el)
+        el.removeAttribute = (name) => {
+            sTranslate ??= el.style.translate
+            removeAttribute(name)
+        }
+        fire('pointerenter', { clientX: 30, clientY: 20 })
+        expect(el.hidden).toBe(false)
+        expect(sTranslate).toBe('30px 20px')
+    })
+})
+
+describe('drawing', () => {
+    // Shadows can be a level or two out, depending on how they are rounded
+    const near = (value) => expect.closeTo(value, -1)
+    const pixel = (canvas, x) => [
+        ...canvas.getContext('2d').getImageData(x, canvas.height / 2, 1, 1)
+            .data,
+    ]
+    const draw = (opts) => {
+        create()._init(one({ dia: 100, blur: 10, ...opts }))
+        return document.querySelector('.one')
+    }
+
+    it('has soft edges without needing ctx.filter', () => {
+        const canvas = draw()
+        const alphas = [2, 6, 10, 14, 18].map((x) => pixel(canvas, x)[3])
+        expect(alphas).toEqual([...alphas].sort((a, b) => a - b))
+        expect(new Set(alphas).size).toBe(5)
+        expect(pixel(canvas, 60)).toEqual([near(255), 0, 0, near(255)])
+    })
+
+    it('has hard edges when blur is 0', () => {
+        const canvas = draw({ blur: 0 })
+        expect(pixel(canvas, 2)).toEqual([255, 0, 0, 255])
+    })
+
+    it('keeps the transparency of a color', () => {
+        expect(pixel(draw({ color: 'rgba(255,0,0,0.5)' }), 60)[3]).toEqual(
+            near(128)
+        )
+    })
+
+    it('is black when there is no color', () => {
+        expect(pixel(draw({ color: undefined }), 60)).toEqual([
+            0,
+            0,
+            0,
+            near(255),
+        ])
     })
 })
