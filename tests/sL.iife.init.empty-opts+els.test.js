@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 describe('_init() sL.settings with options and aSrchLtElsOpts', () => {
     document.body.innerHTML = `<div></div>`
-    it('should populate aSrchLtElsOpts aray, and any missing values with _Defaults', () => {
+    it('should populate aSrchLtElsOpts array, and any missing values with _Defaults', () => {
         const opts = {
             options: {
                 aSrchLtElsOpts: [
