@@ -327,7 +327,7 @@ searchLights()._init({
 
 #### Example: spreading the searchlights out
 
-This uses a callback to arrange any number of searchlights evenly in a ring around the pointer. They come together when the pointer stops moving.
+This uses a callback to arrange any number of searchlights evenly in a ring around the pointer. They will converge on the pointer when it stops moving.
 
 ```javascript
 const iDistance = 60
