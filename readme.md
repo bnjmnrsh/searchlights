@@ -4,10 +4,6 @@ A fun little project to experiment with `mix-blend-mode` and drawing with `Canva
 
 **[Try the live demo](https://bnjmnrsh-projs.github.io/searchlights/)**
 
-There are also two earlier demos on CodePen, which use an older version of the plugin:
-- using [DOM `<canvas>` elements for configuration](https://codepen.io/bnjmnrsh/pen/XWGpaLV)
-- using [JavaScript Objects for configuration](https://codepen.io/bnjmnrsh/pen/eYXgGjL)
-
 There were a number of project goals:
 
 1. The plugin should be 'plug and play', running out of the box with some fun defaults.
