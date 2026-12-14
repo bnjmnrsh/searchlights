@@ -325,6 +325,39 @@ searchLights()._init({
 | `fnPtrMoveCallbk` | The pointer moves within it. This happens many times a second, so keep it quick. |
 | `fnPtrLeaveCallbk` | The pointer leaves, or a finger is lifted. |
 
+#### Example: spreading the searchlights out
+
+This shows a callback adding to what the plugin does. Each time the pointer moves, the plugin moves the searchlights to it, then `fnPtrMoveCallbk` spreads them out in a ring around it. They come back together when the pointer pauses.
+
+```javascript
+const iDistance = 60
+let iTimer
+
+// Arrange the searchlights evenly in a ring, this many pixels from the pointer
+function spread(iRadius) {
+    const nlEls = document.querySelectorAll('.searchlight')
+    nlEls.forEach(function (el, i) {
+        const fAngle = (i / nlEls.length) * 2 * Math.PI
+        const x = Math.cos(fAngle) * iRadius
+        const y = Math.sin(fAngle) * iRadius
+        // The -50% keeps the ring centered on the pointer
+        el.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
+    })
+}
+
+searchLights()._init({
+    // Runs after the plugin has moved the searchlights to the pointer
+    fnPtrMoveCallbk: function () {
+        spread(iDistance)
+        // Bring them back together once the pointer has been still for 800ms
+        clearTimeout(iTimer)
+        iTimer = setTimeout(() => spread(0), 800)
+    },
+})
+```
+
+The plugin only sets `transform` once, so the callback is free to change it. See [Positioning](#positioning).
+
 ## Public Methods
 
 - `searchLights()._init(oOptions)` — Initializes the plugin, builds/draws `<canvas>` searchlights, and attaches pointer listeners.
@@ -353,8 +386,13 @@ For example, this draws each searchlight as a gradient, which the [`shape`](#sha
 ```javascript
 searchLights()._init({
     m: {
+        // Replaces the plugin's own fnDraw, which fills each searchlight with one
+        // color. Ours fills it with a gradient: white in the middle, changing to
+        // the searchlight's own color at the edge. Called once per searchlight.
         fnDraw: function (ctx, oSettings) {
             const { dia, color } = oSettings
+            // The canvas is larger than the searchlight, to leave room for any
+            // blur, so draw from the middle
             const iCenter = ctx.canvas.width / 2
             const oGradient = ctx.createRadialGradient(
                 iCenter, iCenter, 0,
@@ -363,6 +401,7 @@ searchLights()._init({
             oGradient.addColorStop(0, 'white')
             oGradient.addColorStop(1, color)
 
+            // The plugin won't draw anything itself now, so draw the circle too
             ctx.fillStyle = oGradient
             ctx.beginPath()
             ctx.arc(iCenter, iCenter, dia / 2, 0, Math.PI * 2)
@@ -385,32 +424,3 @@ searchLights()._init({
 | `fnCreateSrchLtEls(aSrchLtElsOpts, sTargetClass)` | Creates a canvas for each entry, adds them to the parent element, and returns every searchlight on the page. |
 | `fnStringifyClassArray(aClasses, s)` | Turns class names into a string for the `class` attribute. |
 | `fnEventsCreate()`, `fnEventsDestroy()` | Add and remove the event listeners. Best left alone: the listeners are private, so your own versions can't add or remove them. |
-
-### Example: spreading the searchlights out
-
-This uses a callback to arrange any number of searchlights evenly in a ring around the pointer. They come together when it pauses.
-
-```javascript
-const iDistance = 60
-let iTimer
-
-function spread(iRadius) {
-    const nlEls = document.querySelectorAll('.searchlight')
-    nlEls.forEach(function (el, i) {
-        const fAngle = (i / nlEls.length) * 2 * Math.PI
-        const x = Math.cos(fAngle) * iRadius
-        const y = Math.sin(fAngle) * iRadius
-        el.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
-    })
-}
-
-searchLights()._init({
-    fnPtrMoveCallbk: function () {
-        spread(iDistance)
-        clearTimeout(iTimer)
-        iTimer = setTimeout(() => spread(0), 800)
-    },
-})
-```
-
-The plugin only sets `transform` once, so the callback is free to change it. See [Positioning](#positioning).
