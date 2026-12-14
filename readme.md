@@ -25,13 +25,15 @@ Fundamentally, you can just plunk the `searchlights.js` script in the footer of 
 </script>
 ```
 
+The built files are not kept in the repository. To make them, clone it and run `npm ci && npm run build`. This creates `dist/searchlights.js`, a minified `dist/searchlights.min.js`, and `dist/searchlights.mjs` for use with `import`.
+
 ## Known accessibility issues
 
-The elements added by `searchLights()` (such as `<canvas>`), when tied to pointer tracking, can interfere with elements on a page, such as selecting text. If this occurs, you may adjust the `z-index` value of the selector.
+The searchlights always sit under the pointer, so the plugin's base styles set `pointer-events: none` on them. This lets clicks and text selection reach the page underneath. If you set `bUseInlineStyles: false`, the base styles are not added, and you will need to do this in your own style sheet: see [Styles](#styles).
 
 ## Browser Support
 
-`searchlights.js` will test the browser on instantiation, adding the class `mix-blend-mode`. If the browser doesn't report support, the script will exit silently.
+`searchlights.js` will test the browser when initialised, adding the class `mix-blend-mode` to the `<body>` if it is supported. If the browser doesn't report support, the script will exit silently.
 
 > Note: Safari has partial support and will return true, though some modes are not supported, including hue, saturation, colour, and luminosity.
 
@@ -70,12 +72,13 @@ mix-blend-mode: unset;
 
 ## Styles
 
+These base styles are added to the `<head>`. If you set `bUseInlineStyles: false`, copy them into your own style sheet as a starting point:
+
 ```css
 .mix-blend-mode .searchlight {
     position: absolute;
+    pointer-events: none;
     will-change: transform, opacity, left, top;
-    opacity: 0;
-    display: none;
 }
 ```
 
@@ -85,7 +88,7 @@ mix-blend-mode: unset;
 | --- | :---: | :---: | --- |
 | `searchLights` | `{object}` | `undefined` | The `searchLights` object is the public API of `searchlights.js` and exposes a number of [methods](#public-methods) and options. |
 | `bEnableShowHide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. |
-| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to centre the element under the pointer) and the dynamic positioning of the elements to follow the pointer. |
+| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to centre the element under the pointer), the dynamic positioning of the elements to follow the pointer, and an `opacity` of `0` while they fade out (see `bEnableShowHide`). |
 | `sTargetClass` | `string` | `'.searchlight'` | CSS selector / class to be added to any searchlight DOM element. |
 | `sParentEl` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See `bEnableShowHide`. |
 | `options` | `{object}` | `undefined` | The options object is the primary configuration object of the public API. See the example below. |
@@ -98,7 +101,7 @@ mix-blend-mode: unset;
 | `options.easing` | `string` | `'ease-out'` | Sets the inline CSS `transition-timing-function` of searchlight elements. [Full list of keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function). |
 | `options.timing` | `int` | `90` | Sets the inline CSS `transition-duration` of searchlight elements in milliseconds. When setting up custom pointers, use varying `timing` values to create different effects. |
 | `options.zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
-| `options.aSrchLtElsOpts` | `array` | `_Defaults.aSrchLtElsOpts` | An array of individual searchlight element setting objects used to add searchlight elements to the DOM dynamically. Default values are merged if not specifically set. Each entry can hold any `options` property for fine control. Keep in mind that the only "required" per-element property is `color`. Without a valid CSS color value, the searchlight elements will be drawn with transparent pixels, which is likely not what you want. |
+| `options.aSrchLtElsOpts` | `array` | `_Defaults.aSrchLtElsOpts` | An array of individual searchlight element setting objects used to add searchlight elements to the DOM dynamically. Anything not specifically set is taken from the top-level `options` above. Each entry can hold any `options` property for fine control. Keep in mind that the only "required" per-element property is `color`. Without a valid CSS color value, the searchlight elements will be drawn in black, which is invisible with the default `screen` blend mode. |
 
 ```javascript
 const srchLts = {
@@ -159,19 +162,42 @@ searchLights()._init(srchLts)
 ## Public Methods
 
 - `searchLights()._init(oOptions)` — Initialises the plugin, builds/draws `<canvas>` searchlights, and attaches pointer listeners.
-- `searchLights()._destroy()` — Removes pointer listeners, searchlight DOM elements, and injected `<style>` tag, and resets runtime state.
-- `searchLights()._build(els, nTarget)` — Appends previously captured or provided DOM elements to `nTarget` (or their original `srchLtParentNode`).
+- `searchLights()._destroy()` — Removes pointer listeners, searchlight DOM elements, the injected `<style>` tag, and the `mix-blend-mode` class, and resets runtime state.
+- `searchLights()._build(els, target)` — Adds elements back to the page after `_destroy()`. By default these are any searchlight elements that were in your HTML, returned to where they were. Provide a `target` (an element or CSS selector) to append them there instead.
+
+Each of these returns the `searchLights` object, so they can be chained. For example, to start again with the canvases from your HTML:
+
+```javascript
+const srchLts = searchLights()._init()
+srchLts._destroy()._build()._init()
+```
+
+To have more than one set of searchlights on a page, give each its own `sTargetClass`.
+
+### Replacing methods
+
+The methods in `searchLights().m` can be replaced individually. For example, to draw squares:
+
+```javascript
+searchLights()._init({
+    m: {
+        fnDraw: function (ctx, oSettings) {
+            ctx.fillStyle = oSettings.color
+            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+        },
+    },
+})
+```
+
+`oSettings` holds the settings for that element, including any custom `data-*` attributes.
 
 ## Gotchas
-
-- Chrome: When attaching searchLight elements to targets other than the `<body>`, and the target is positioned `relative`, `absolute`, or `fixed`, there appear to be some drawing issues. The upper left corner of the `.searchlight` elements have transparent bites taken out of them (even when a `background-color` is set in CSS), and the elements are slightly offset from the centre. The result is that the pointer is not centred as expected, and some of the searchlight elements may be clipped. From early testing, this appears to be a Chrome bug, as Safari and Firefox don't have the issue.
 
 - `CanvasRenderingContext2D.filter` is not currently supported in Safari:
   https://caniuse.com/?search=CanvasRenderingContext2D.filter
 
 - Firefox: mouse movements can be very janky, so the effect of following the mouse is not smooth and hypnotic. Firefox waits for the mouse to stop moving and then redraws :( Evident in this early draft pen: https://codepen.io/ShonenKnife/pen/ExgOxzy?editors=1111
   Related to https://bugzilla.mozilla.org/show_bug.cgi?id=1471840
-  Example: https://bugs.chromium.org/p/chromium/issues/attachment?aid=346022&signed_aid=K_lUkuhx3vW-b96uMCPv6A== (is download)
 
 Possibly using tips here:
 - https://stackoverflow.com/questions/53989222/getting-jank-on-css-transform
@@ -207,9 +233,7 @@ Notable exceptions are `searchLights()._init()`, `searchLights()._build()`, and 
 
 ## TO DO
 
-- [ ] Make adding pointers to DOM more efficient with an HTML Fragment (we can only do this when we are provided with a target string in `_build()`; if we are not, then we resort to looking in the DOM elements themselves to see if we previously saved a `srchLtParentNode`). In `fnCreateSrchLtEls()`, we use the `settings` or `_Defaults` to be more effective with this technique.
 - [ ] Revise docs...
-- [ ] Make sure we are not directly manipulating incoming params (objects & arrays).
 - [ ] Better handling of the pointer's first appearance on screen (now they sit at `0,0` until the pointer event).
 - [ ] Consistently sanitize or parse every `data-*` attr before it hits the DOM?
 - [ ] Consider a constructor to be able to create more than one.
@@ -230,6 +254,8 @@ Notable exceptions are `searchLights()._init()`, `searchLights()._build()`, and 
 
 **Completed**
 
+- [x] Make sure we are not directly manipulating incoming params (objects & arrays).
+- [x] Keep data about elements in a `WeakMap`, rather than as properties on the elements and their `2d` contexts.
 - [x] Make adding styles more efficient with classes where possible. (I added a `hidden` attribute; not much else makes sense.)
 - [x] Add `z-index` to list of params.
 - [x] Believe that the `ctx` element is not getting all the default values.

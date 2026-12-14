@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 describe('_init() with options.', () => {
     document.body.innerHTML = `<div></div>`
-    it('should accept an options object and populate sL.options with the values provided.', () => {
+    it('should merge the options provided into sL.settings, without changing them', () => {
         const opts = {
             sParentEl: 'body',
             sTargetClass: '.searchlight',
@@ -47,10 +47,20 @@ describe('_init() with options.', () => {
             },
         }
 
-        const comparison =
-            '{"blur":2,"dia":200,"blend":"difference","opacity":0.2,"easing":"ease","timing":20,"zindex":1,"aSrchLtElsOpts":[{"blur":1,"dia":300,"blend":"screen","opacity":0.5,"easing":"ease-in","timing":200,"width":"30px","height":"30px","color":"rgb(33, 27, 27)","zindex":0,"classes":["test-a","blue"]},{"blur":2,"dia":250,"blend":"normal","opacity":1,"easing":"ease-out","timing":90,"color":"rgb(15,30,200)","zindex":0,"classes":["test-a"," red"]},{"blur":3,"dia":100,"blend":"screen","opacity":0.5,"easing":"ease-out","timing":90,"color":"rgb(15,200,30)","zindex":0,"classes":["test-a","green"]}]}'
-
+        const original = structuredClone(opts)
+        const { aSrchLtElsOpts, ...topLevel } = original.options
         const sl = window.searchLights()._init(opts)
-        expect(JSON.stringify(sl.options)).toEqual(comparison)
+
+        // Top-level options fill in whatever each element leaves out
+        expect(sl.settings).toEqual({
+            ...topLevel,
+            aSrchLtElsOpts: aSrchLtElsOpts.map((el) => ({
+                ...topLevel,
+                ...el,
+            })),
+        })
+        expect(sl.settings.aSrchLtElsOpts[2].dia).toBe(200)
+        // and the object we were given is left as it was
+        expect(opts).toEqual(original)
     })
 })
