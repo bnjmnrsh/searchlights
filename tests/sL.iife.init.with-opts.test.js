@@ -17,6 +17,9 @@ describe('_init() with options.', () => {
                 easing: 'ease',
                 timing: 20,
                 zindex: 1,
+                shape: 'M0 0h10v10z',
+                leave: '25% 75%',
+                drift: 900,
                 aSrchLtElsOpts: [
                     {
                         classes: ['test-a', 'blue'],

@@ -13,6 +13,7 @@ describe('_init() without options', () => {
             opacity: 0.8,
             easing: 'ease-out',
             zindex: 0,
+            drift: 2500,
         }
         expect(sl.settings).toEqual({
             ...shared,
