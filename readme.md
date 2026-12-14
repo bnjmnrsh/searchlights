@@ -173,6 +173,18 @@ searchLights()._init({
 })
 ```
 
+Or for one searchlight [in your HTML](#with-html):
+
+```html
+<canvas
+    class="searchlight"
+    data-color="gold"
+    data-leave="right 150px bottom 20%"
+    data-drift="4000"
+    hidden
+></canvas>
+```
+
 ## Shapes
 
 Searchlights are round, unless you give them a `shape`. This is SVG path data: the contents of the `d` attribute of a `<path>`. It can be drawn at any size, as its longest side is scaled to match `dia`.
@@ -186,6 +198,18 @@ searchLights()._init({
 })
 ```
 
+Or for one searchlight [in your HTML](#with-html):
+
+```html
+<canvas
+    class="searchlight"
+    data-color="gold"
+    data-dia="200"
+    data-shape="M12 2 22 20H2z"
+    hidden
+></canvas>
+```
+
 If an SVG file has several paths, join their data together with spaces. Only the outline is used: colors and strokes are not. Anything that isn't path data gives you a circle.
 
 There is a second way to change what is drawn, which is to replace the plugin's `fnDraw` method:
@@ -197,7 +221,12 @@ There is a second way to change what is drawn, which is to replace the plugin's 
 
 ## Configurations
 
-There are two ways to set up your searchlights: pass an object to `_init()`, or add elements to your HTML. If you do neither, you get three: red, green and blue.
+There are two ways to set up your searchlights:
+
+- [With JavaScript](#with-javascript), by passing an object to `_init()`.
+- [With HTML](#with-html), by adding a `<canvas>` with `data-*` attributes for each one.
+
+Both take the same [options](#options), and give the same results. If you use neither, you get three searchlights: red, green and blue.
 
 ### With JavaScript
 
@@ -258,11 +287,40 @@ searchLights()._init(srchLts)
 
 ### With HTML
 
-Add a `<canvas>` with the `searchlight` class for each searchlight. Any of the [`options`](#options) can be set with a `data-*` attribute:
+Add a `<canvas>` with the `searchlight` class for each searchlight, and set its options with `data-*` attributes. This makes the same three searchlights as the JavaScript above:
 
 ```html
-<canvas class="searchlight" data-color="tomato" data-dia="200" data-timing="300"></canvas>
-<canvas class="searchlight" data-color="gold" data-dia="120" data-leave="center"></canvas>
+<!-- The last one is on top -->
+<canvas
+    class="searchlight blue"
+    data-color="blue"
+    data-dia="250"
+    data-blur="3"
+    data-blend="exclusion"
+    data-opacity="0.4"
+    data-timing="275"
+    hidden
+></canvas>
+<canvas
+    class="searchlight green"
+    data-color="rgb(0,255,0)"
+    data-dia="200"
+    data-blur="4"
+    data-blend="difference"
+    data-opacity="0.5"
+    data-timing="325"
+    hidden
+></canvas>
+<canvas
+    class="searchlight red"
+    data-color="rgb(255,0,0)"
+    data-dia="150"
+    data-blur="2"
+    data-blend="screen"
+    data-opacity="0.8"
+    data-timing="400"
+    hidden
+></canvas>
 
 <script src="./searchlights.js"></script>
 <script>
@@ -270,7 +328,34 @@ Add a `<canvas>` with the `searchlight` class for each searchlight. Any of the [
 </script>
 ```
 
-These take the place of the three defaults. Anything you leave out comes from the `options` passed to `_init()`, if there are any, and then from the defaults below. If you also pass `aSrchLtElsOpts`, you get both sets.
+Include `hidden`, so that the empty canvases don't take up space on the page before the plugin starts, or if it [doesn't run](#reduced-motion). The plugin shows them when they are needed.
+
+Here is how the two compare:
+
+| | With JavaScript | With HTML |
+| --- | --- | --- |
+| A searchlight | An entry in `aSrchLtElsOpts` | `<canvas class="searchlight" hidden>` |
+| An option | `dia: 150` | `data-dia="150"` |
+| Extra classes | `classes: ['red', 'big']` | `class="searchlight red big"` |
+| Where it is added | At the start of `sParentEl` | Wherever you put it |
+| Which is on top, if they have the same `zindex` | The first | The last |
+
+Only the options for a searchlight can be set in HTML. [Settings](#settings), [callbacks](#callbacks) and [methods](#replacing-methods) are still passed to `_init()`, and work the same for both. So are options that you want every searchlight to share:
+
+```html
+<canvas class="searchlight" data-color="tomato" hidden></canvas>
+<canvas class="searchlight" data-color="gold" data-dia="120" hidden></canvas>
+
+<script src="./searchlights.js"></script>
+<script>
+    searchLights()._init({
+        // For any searchlight without its own data-dia or data-leave
+        options: { dia: 200, leave: 'center' },
+    })
+</script>
+```
+
+Anything set in neither place uses the defaults below. If you also pass `aSrchLtElsOpts`, you get both sets of searchlights.
 
 Other elements with the class, such as an `<img>`, will follow the pointer too, but the plugin won't draw on them.
 
@@ -289,7 +374,7 @@ Other elements with the class, such as an `<img>`, will follow the pointer too, 
 
 ### Options
 
-Set these in `options` to apply them to every searchlight, or in an entry of `options.aSrchLtElsOpts` to apply them to one.
+Set these in `options` to apply them to every searchlight. To apply them to one, use an entry of `options.aSrchLtElsOpts`, or a `data-*` attribute on its `<canvas>`, such as `data-dia`.
 
 | Name | Value | Default | Description |
 | --- | :---: | :---: | --- |
