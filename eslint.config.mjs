@@ -18,7 +18,11 @@ export default [
         },
     },
     {
-        files: ['rollup.config.mjs', 'vitest.config.mjs', 'eslint.config.mjs'],
+        files: [
+            'rolldown.config.mjs',
+            'vitest.config.mjs',
+            'eslint.config.mjs',
+        ],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
