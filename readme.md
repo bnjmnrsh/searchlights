@@ -10,7 +10,7 @@ There were a number of project goals:
 2. These defaults should be able to be overwritten with user options provided by either:
    - The existence of DOM elements with the appropriate `class` and `data` attributes.
    - Or programmatically, via an options object `searchLights()._init(options)`.
-3. The plugin should be extendable via custom events, callbacks, and/or by overwriting the public methods with your own to modify functionality.
+3. The plugin should be extendable via callbacks, and/or by overwriting the public methods with your own to modify functionality.
 
 ## Basic Use
 
@@ -178,9 +178,9 @@ Or for one searchlight [in your HTML](#with-html):
 ```html
 <canvas
     class="searchlight"
-    data-color="gold"
-    data-leave="right 150px bottom 20%"
-    data-drift="4000"
+    data-sl-color="gold"
+    data-sl-leave="right 150px bottom 20%"
+    data-sl-drift="4000"
     hidden
 ></canvas>
 ```
@@ -203,9 +203,9 @@ Or for one searchlight [in your HTML](#with-html):
 ```html
 <canvas
     class="searchlight"
-    data-color="gold"
-    data-dia="200"
-    data-shape="M12 2 22 20H2z"
+    data-sl-color="gold"
+    data-sl-dia="200"
+    data-sl-shape="M12 2 22 20H2z"
     hidden
 ></canvas>
 ```
@@ -224,7 +224,7 @@ There is a second way to change what is drawn, which is to replace the plugin's 
 There are two ways to set up your searchlights:
 
 - [With JavaScript](#with-javascript), by passing an object to `_init()`.
-- [With HTML](#with-html), by adding a `<canvas>` with `data-*` attributes for each one.
+- [With HTML](#with-html), by adding a `<canvas>` with `data-sl-*` attributes for each one.
 
 Both take the same [options](#options), and give the same results. If you use neither, you get three searchlights: red, green and blue.
 
@@ -287,38 +287,38 @@ searchLights()._init(srchLts)
 
 ### With HTML
 
-Add a `<canvas>` with the `searchlight` class for each searchlight, and set its options with `data-*` attributes. This makes the same three searchlights as the JavaScript above:
+Add a `<canvas>` with the `searchlight` class for each searchlight, and set its options with `data-sl-*` attributes. This makes the same three searchlights as the JavaScript above:
 
 ```html
 <!-- The last one is on top -->
 <canvas
     class="searchlight blue"
-    data-color="blue"
-    data-dia="250"
-    data-blur="3"
-    data-blend="exclusion"
-    data-opacity="0.4"
-    data-timing="275"
+    data-sl-color="blue"
+    data-sl-dia="250"
+    data-sl-blur="3"
+    data-sl-blend="exclusion"
+    data-sl-opacity="0.4"
+    data-sl-timing="275"
     hidden
 ></canvas>
 <canvas
     class="searchlight green"
-    data-color="rgb(0,255,0)"
-    data-dia="200"
-    data-blur="4"
-    data-blend="difference"
-    data-opacity="0.5"
-    data-timing="325"
+    data-sl-color="rgb(0,255,0)"
+    data-sl-dia="200"
+    data-sl-blur="4"
+    data-sl-blend="difference"
+    data-sl-opacity="0.5"
+    data-sl-timing="325"
     hidden
 ></canvas>
 <canvas
     class="searchlight red"
-    data-color="rgb(255,0,0)"
-    data-dia="150"
-    data-blur="2"
-    data-blend="screen"
-    data-opacity="0.8"
-    data-timing="400"
+    data-sl-color="rgb(255,0,0)"
+    data-sl-dia="150"
+    data-sl-blur="2"
+    data-sl-blend="screen"
+    data-sl-opacity="0.8"
+    data-sl-timing="400"
     hidden
 ></canvas>
 
@@ -330,51 +330,64 @@ Add a `<canvas>` with the `searchlight` class for each searchlight, and set its 
 
 Include `hidden`, so that the empty canvases don't take up space on the page before the plugin starts, or if it [doesn't run](#reduced-motion). The plugin shows them when they are needed.
 
-Here is how the two compare:
+To share options between searchlights, or change the plugin's [settings](#settings), put them in an element with a `data-sl` attribute:
+
+```html
+<div data-sl data-sl-dia="200" data-sl-leave="center" data-sl-parent="main">
+    <canvas class="searchlight" data-sl-color="tomato" hidden></canvas>
+    <canvas class="searchlight" data-sl-color="gold" data-sl-dia="120" hidden></canvas>
+</div>
+
+<script src="./searchlights.js"></script>
+<script>
+    searchLights()._init()
+</script>
+```
+
+Both of these follow the pointer over `<main>`, then drift back to its center. The second is smaller. The wrapper is optional, and can go anywhere on the page. Don't give it a `z-index`, `opacity`, `transform` or `filter`, as they stop the searchlights from blending with the page behind.
+
+If an option is set in more than one place, the first of these is used:
+
+1. The searchlight's own attributes
+2. The `options` passed to `_init()`
+3. The wrapper
+4. The [defaults](#options)
+
+Here is how the two ways compare:
 
 | | With JavaScript | With HTML |
 | --- | --- | --- |
 | A searchlight | An entry in `aSrchLtElsOpts` | `<canvas class="searchlight" hidden>` |
-| An option | `dia: 150` | `data-dia="150"` |
+| An option | `dia: 150` | `data-sl-dia="150"` |
+| An option for all of them | `options: { dia: 150 }` | `data-sl-dia="150"` on the wrapper |
+| A setting | `sParentEl: 'main'` | `data-sl-parent="main"` on the wrapper |
 | Extra classes | `classes: ['red', 'big']` | `class="searchlight red big"` |
 | Where it is added | At the start of `sParentEl` | Wherever you put it |
 | Which is on top, if they have the same `zindex` | The first | The last |
+| [Callbacks](#callbacks) and [methods](#replacing-methods) | Passed to `_init()` | Passed to `_init()`, as they are functions |
 
-Only the options for a searchlight can be set in HTML. [Settings](#settings), [callbacks](#callbacks) and [methods](#replacing-methods) are still passed to `_init()`, and work the same for both. So are options that you want every searchlight to share:
-
-```html
-<canvas class="searchlight" data-color="tomato" hidden></canvas>
-<canvas class="searchlight" data-color="gold" data-dia="120" hidden></canvas>
-
-<script src="./searchlights.js"></script>
-<script>
-    searchLights()._init({
-        // For any searchlight without its own data-dia or data-leave
-        options: { dia: 200, leave: 'center' },
-    })
-</script>
-```
-
-Anything set in neither place uses the defaults below. If you also pass `aSrchLtElsOpts`, you get both sets of searchlights.
+If you have canvases in your HTML and also pass `aSrchLtElsOpts`, you get both sets of searchlights.
 
 Other elements with the class, such as an `<img>`, will follow the pointer too, but the plugin won't draw on them.
 
 ### Settings
 
-| Name | Value | Default | Description |
-| --- | :---: | :---: | --- |
-| `bEnableShowHide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. Only applies to those without a [`leave`](#when-the-pointer-leaves) setting: `true` is the same as `'fade'`, and `false` the same as `'stay'`. |
-| `bRespectReducedMotion` | `bool` | `true` | When `true`, the plugin does not run for visitors who have asked their device for [less motion](#reduced-motion). |
-| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to center the element under the pointer), `left`, `top` and `translate` (to [follow the pointer](#positioning)), an `opacity` of `0` while they fade out, and `transition-duration` and `transition-timing-function` while they drift back to a position (see [`leave`](#when-the-pointer-leaves)). |
-| `sTargetClass` | `string` | `'.searchlight'` | The class shared by every searchlight in this set, starting with a dot. It is added to those the plugin creates, and used to find those in your HTML. |
-| `sParentEl` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See [`leave`](#when-the-pointer-leaves). |
-| `options` | `{object}` | `undefined` | Settings for the searchlights themselves. See [Options](#options). |
-| `m` | `{object}` | | Your own versions of the plugin's [methods](#replacing-methods). |
-| `fnPtrEnterCallbk`, `fnPtrMoveCallbk`, `fnPtrLeaveCallbk` | `function` | | Your own code, to run when the pointer does something. See [Callbacks](#callbacks). |
+Pass these to `_init()`, or use the HTML name on a [wrapper](#with-html), such as `data-sl-show-hide="false"`. If a setting is in both, the one passed to `_init()` is used.
+
+| Name | In HTML | Value | Default | Description |
+| --- | --- | :---: | :---: | --- |
+| `bEnableShowHide` | `data-sl-show-hide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. Only applies to those without a [`leave`](#when-the-pointer-leaves) setting: `true` is the same as `'fade'`, and `false` the same as `'stay'`. |
+| `bRespectReducedMotion` | `data-sl-respect-reduced-motion` | `bool` | `true` | When `true`, the plugin does not run for visitors who have asked their device for [less motion](#reduced-motion). |
+| `bUseInlineStyles` | `data-sl-inline-styles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to center the element under the pointer), `left`, `top` and `translate` (to [follow the pointer](#positioning)), an `opacity` of `0` while they fade out, and `transition-duration` and `transition-timing-function` while they drift back to a position (see [`leave`](#when-the-pointer-leaves)). |
+| `sTargetClass` | `data-sl-target-class` | `string` | `'.searchlight'` | The class shared by every searchlight in this set, starting with a dot. It is added to those the plugin creates, and used to find those in your HTML. |
+| `sParentEl` | `data-sl-parent` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See [`leave`](#when-the-pointer-leaves). |
+| `options` | On the wrapper, without `options` | `{object}` | `undefined` | Settings for the searchlights themselves. See [Options](#options). |
+| `m` | | `{object}` | | Your own versions of the plugin's [methods](#replacing-methods). |
+| `fnPtrEnterCallbk`, `fnPtrMoveCallbk`, `fnPtrLeaveCallbk` | | `function` | | Your own code, to run when the pointer does something. See [Callbacks](#callbacks). |
 
 ### Options
 
-Set these in `options` to apply them to every searchlight. To apply them to one, use an entry of `options.aSrchLtElsOpts`, or a `data-*` attribute on its `<canvas>`, such as `data-dia`.
+Set these in `options` to apply them to every searchlight. To apply them to one, use an entry of `options.aSrchLtElsOpts`, or a `data-sl-*` attribute on its `<canvas>`, such as `data-sl-dia`.
 
 | Name | Value | Default | Description |
 | --- | :---: | :---: | --- |
@@ -449,16 +462,16 @@ The plugin only sets `transform` once, so the callback is free to change it. See
 - `searchLights()._destroy()` — Removes pointer listeners, searchlight DOM elements, the injected `<style>` tag, and the `mix-blend-mode` class, and resets runtime state.
 - `searchLights()._build(els, target)` — Adds elements back to the page after `_destroy()`. By default these are any searchlight elements that were in your HTML, returned to where they were. Provide a `target` (an element or CSS selector) to append them there instead.
 
-`_init()` calls `_destroy()` first, which clears your `options` and callbacks. Other settings, and any methods you have replaced, are kept until you change them or make a new `searchLights()` object.
+`_init()` can be called again, to change something. It clears the `options` and callbacks you passed last time, so include any you still want. Other settings, methods you have replaced, and searchlights in your HTML are kept.
 
-Each of these returns the `searchLights` object, so they can be chained. For example, to start again with the canvases from your HTML:
+Each of these returns the `searchLights` object, so they can be chained. For example, to turn the plugin off, but leave the canvases in your HTML:
 
 ```javascript
 const srchLts = searchLights()._init()
-srchLts._destroy()._build()._init()
+srchLts._destroy()._build()
 ```
 
-To have more than one set of searchlights on a page, give each its own `sTargetClass`.
+To have more than one set of searchlights on a page, give each its own `sTargetClass`, and pass it to `_init()`. Each set uses the [wrapper](#with-html) around its own searchlights, if there is one.
 
 ### Replacing methods
 
@@ -496,7 +509,7 @@ searchLights()._init({
 })
 ```
 
-`oSettings` holds the settings for that element, including any custom `data-*` attributes. Your `fnDraw` replaces all of the plugin's drawing, so `blur` and `shape` do nothing unless you use them yourself.
+`oSettings` holds the settings for that element, including any of your own: `data-sl-hot-sauce` is `oSettings.hotSauce`. Your `fnDraw` replaces all of the plugin's drawing, so `blur` and `shape` do nothing unless you use them yourself.
 
 | Method | What it does |
 | --- | --- |

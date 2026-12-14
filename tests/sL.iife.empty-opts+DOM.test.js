@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 describe('_init() with options, no aSrchLtElsOpts', () => {
     document.body.innerHTML = `<div>
         <!-- Load searchlights from canvas element -->
-        <canvas class="searchlight dom-api" data-color="red" data-blend="normal" data-dia="20" data-blur="3" data-timing="900" data-food="tacos" data-z="1" hidden></canvas>
+        <canvas class="searchlight dom-api" data-sl-color="red" data-sl-blend="normal" data-sl-dia="20" data-sl-blur="3" data-sl-timing="900" data-sl-food="tacos" data-sl-z="1" hidden></canvas>
     </div>`
 
     it('should pass fnDraw the context of the provided canvas element, with settings taken from its data attributes', () => {

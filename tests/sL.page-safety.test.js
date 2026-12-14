@@ -1,7 +1,7 @@
 import '../src/searchlights.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const CANVAS = '<canvas class="searchlight" data-color="red"></canvas>'
+const CANVAS = '<canvas class="searchlight" data-sl-color="red"></canvas>'
 const one = (opts) => ({
     options: {
         aSrchLtElsOpts: [{ classes: ['one'], color: 'red', ...opts }],
@@ -111,21 +111,41 @@ describe('options', () => {
 
     it('applies top-level options to the default searchLights', () => {
         create()._init({ options: { dia: 200 } })
-        const { dia, timing } = document.querySelector('.red').dataset
-        expect([dia, timing]).toEqual(['200', '400'])
+        const { slDia, slTiming } = document.querySelector('.red').dataset
+        expect([slDia, slTiming]).toEqual(['200', '400'])
     })
 
     it('draws the defaults again when re-initialised with an empty object', () => {
-        document.body.innerHTML = CANVAS
-        const sl = create()._init()
+        const sl = create()._init(one())
         expect(document.querySelectorAll('.searchlight').length).toBe(1)
         sl._init({})
         expect(document.querySelectorAll('.srchLts-def').length).toBe(3)
     })
 
+    it('keeps searchLights from the HTML, and their places, when re-initialised', () => {
+        document.body.innerHTML = `<p>a</p>${CANVAS}<p>b</p>${CANVAS}`
+        const nodes = [...document.body.children]
+        const sl = create()._init()
+        sl._init()
+        expect([...document.body.children]).toEqual(nodes)
+        sl._destroy()
+        sl._init({})
+        expect([...document.body.children]).toEqual(nodes)
+        expect(document.querySelector('.srchLts-def')).toBeNull()
+    })
+
+    it('does not bring back searchLights that the page has removed', () => {
+        document.body.innerHTML = `${CANVAS}<p>a</p>${CANVAS}`
+        const [first, , last] = document.body.children
+        const sl = create()._init()
+        first.remove()
+        sl._init()
+        expect([...document.querySelectorAll('canvas')]).toEqual([last])
+    })
+
     it('falls back to the default size when data attributes are not numbers', () => {
         document.body.innerHTML =
-            '<canvas class="searchlight" data-dia="big" data-blur="-2"></canvas>'
+            '<canvas class="searchlight" data-sl-dia="big" data-sl-blur="-2"></canvas>'
         create()._init()
         expect(document.querySelector('canvas').width).toBe(112)
     })

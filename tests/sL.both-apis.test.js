@@ -9,19 +9,50 @@ const withJavaScript = (aLights, oSettings = {}) =>
         options: { ...oSettings.options, aSrchLtElsOpts: aLights },
     })
 
-const withHTML = (aLights, oSettings = {}) => {
+const addCanvases = (aLights, oSettings, nParent) => {
     const sClass = oSettings.sTargetClass?.slice(1) ?? 'searchlight'
     aLights.forEach(({ classes = [], ...oLight }) => {
         const el = document.createElement('canvas')
         el.className = [sClass, ...classes].join(' ')
         el.hidden = true
         Object.entries(oLight).forEach(([name, value]) =>
-            el.setAttribute(`data-${name}`, value)
+            el.setAttribute(`data-sl-${name}`, value)
         )
         // In HTML the last one is on top
-        document.body.prepend(el)
+        nParent.prepend(el)
     })
+}
+
+const withHTML = (aLights, oSettings = {}) => {
+    addCanvases(aLights, oSettings, document.body)
     return create()._init(oSettings)
+}
+
+// Only functions are left for JavaScript
+const withWrapper = (aLights, oSettings = {}) => {
+    const nWrapper = document.createElement('div')
+    nWrapper.setAttribute('data-sl', '')
+    const oFunctions = {}
+    const setAll = (o) =>
+        Object.entries(o).forEach(([name, value]) => {
+            const sName = SETTINGS[name] ?? name
+            if (name === 'options') setAll(value)
+            else if (name === 'm' || typeof value === 'function')
+                oFunctions[name] = value
+            else nWrapper.setAttribute(`data-sl-${sName}`, value)
+        })
+    setAll(oSettings)
+    addCanvases(aLights, oSettings, nWrapper)
+    document.body.append(nWrapper)
+    return create()._init(oFunctions)
+}
+
+const SETTINGS = {
+    sParentEl: 'parent',
+    sTargetClass: 'target-class',
+    bEnableShowHide: 'show-hide',
+    bUseInlineStyles: 'inline-styles',
+    bRespectReducedMotion: 'respect-reduced-motion',
 }
 
 let aInstances
@@ -58,6 +89,7 @@ afterEach(() => {
 describe.each([
     ['JavaScript', withJavaScript],
     ['HTML', withHTML],
+    ['HTML, with a wrapper', withWrapper],
 ])('set up with %s', (_, init) => {
     const RED = { classes: ['red', 'big'], color: 'red', dia: 200, blur: 5 }
     const BLUE = { classes: ['blue'], color: 'blue' }
@@ -172,6 +204,17 @@ describe.each([
         expect(el.hidden).toBe(false)
     })
 
+    it('follows the pointer over another parent', () => {
+        document.body.innerHTML = '<main>Some text</main>'
+        init([RED], { sParentEl: 'main' })
+        fire('pointerenter')
+        expect(getAll()[0].hidden).toBe(true)
+        document
+            .querySelector('main')
+            .dispatchEvent(new MouseEvent('pointerenter'))
+        expect(getAll()[0].hidden).toBe(false)
+    })
+
     it('shows nothing to visitors who prefer less motion', () => {
         vi.stubGlobal('matchMedia', () => ({
             matches: true,
@@ -183,6 +226,13 @@ describe.each([
         vi.advanceTimersByTime(1000)
         expect(getAll().every((el) => el.hidden)).toBe(true)
         expect(document.querySelector('style[srchlts]')).toBeNull()
+
+        // unless we are told to
+        document.body.innerHTML = ''
+        init([RED], { bRespectReducedMotion: false })
+        fire('pointerenter')
+        vi.advanceTimersByTime(1000)
+        expect(getAll()[0].hidden).toBe(false)
     })
 
     it('can be removed', () => {

@@ -4,6 +4,16 @@ const _oLiveInstances = new Set()
 // False if the page already had the class before we arrived
 let _bAddedBlendClass = false
 
+// The settings that can be given on a wrapper in the HTML, and their names there.
+// For example, sParentEl is data-sl-parent.
+const _WrapperSettings = {
+    parent: 'sParentEl',
+    targetClass: 'sTargetClass',
+    showHide: 'bEnableShowHide',
+    inlineStyles: 'bUseInlineStyles',
+    respectReducedMotion: 'bRespectReducedMotion',
+}
+
 /**
  * The base searchLights function.
  *
@@ -55,8 +65,16 @@ export default function searchLights() {
     const _wmOrigins = new WeakMap()
     // Whether elements are being shown or hidden: { bShow, iTimer }
     const _wmVisibility = new WeakMap()
+    // Captured elements that _destroy() has taken off the page
+    let _aRemovedEls = []
     // The style element added by this instance
     let _nBaseStyleEl
+    // The element around the searchLights in the HTML, with settings for all of them
+    let _nWrapper
+    // The names of any settings passed to _init(), which override the wrapper's
+    const _oPassedSettings = new Set()
+    // What settings were, before the wrapper changed them
+    let _oReplacedSettings = {}
     // Is the pointer somewhere other than over the parent?
     let _bAway = true
     // Waiting to act on a finger being lifted
@@ -200,6 +218,86 @@ export default function searchLights() {
     }
 
     /**
+     * Read our data attributes from an element, without the data-sl- at the start.
+     * For example, data-sl-dia is dia. Anyone else's are left out.
+     *
+     * @param {Element} [el]
+     * @returns {object}
+     */
+    const _fnGetData = function (el) {
+        const oData = {}
+        Object.entries(el?.dataset ?? {}).forEach(function ([name, value]) {
+            if (!/^sl[A-Z]/.test(name)) return
+            oData[name[2].toLowerCase() + name.slice(3)] = value
+        })
+        return oData
+    }
+
+    /**
+     * Has this setting been chosen in JavaScript?
+     *
+     * @param {string} name
+     * @returns {boolean}
+     */
+    const _fnIsSettingChosen = (name) =>
+        _oPassedSettings.has(name) || sL[name] !== _oDefaultSettings[name]
+
+    /**
+     * Find the wrapper for this set of searchLights, if there is one.
+     *
+     * @returns {Element|undefined}
+     */
+    const _fnFindWrapper = function () {
+        const aWrappers = [...document.querySelectorAll('[data-sl]')]
+        if (!_fnIsSettingChosen('sTargetClass')) return aWrappers[0]
+
+        // There may be several sets on the page, so look for the one with our class
+        const { sTargetClass } = sL
+        return aWrappers.find(function (n) {
+            const { targetClass = _oDefaultSettings.sTargetClass } =
+                _fnGetData(n)
+            return targetClass === sTargetClass || n.querySelector(sTargetClass)
+        })
+    }
+
+    /**
+     * Use the settings passed to _init(), then any on the wrapper.
+     *
+     * @param {object} [oOptions]
+     */
+    const _fnApplySettings = function (oOptions = {}) {
+        Object.values(_WrapperSettings).forEach(function (name) {
+            if (oOptions?.[name] === undefined) return
+            sL[name] = oOptions[name]
+            _oPassedSettings.add(name)
+        })
+
+        _nWrapper = _fnFindWrapper()
+        const oData = _fnGetData(_nWrapper)
+        Object.entries(_WrapperSettings).forEach(function ([attr, name]) {
+            const value = oData[attr]?.trim()
+            if (value === undefined || _fnIsSettingChosen(name)) return
+            const bIsFlag = typeof _oDefaultSettings[name] === 'boolean'
+            // An empty selector would be an error
+            if (!bIsFlag && !value) return
+            _oReplacedSettings[name] = sL[name]
+            sL[name] = bIsFlag ? value.toLowerCase() !== 'false' : value
+        })
+    }
+
+    /**
+     * The options on the wrapper, which are shared by all of its searchLights.
+     *
+     * @returns {object}
+     */
+    const _fnGetWrapperOptions = () =>
+        Object.fromEntries(
+            Object.entries(_fnGetData(_nWrapper)).filter(
+                ([name]) => !(name in _WrapperSettings)
+            )
+        )
+
+    /**
      * Get the settings for one element: its data attributes, with anything
      * missing filled in from sL.settings. Custom data attributes are included.
      *
@@ -207,7 +305,7 @@ export default function searchLights() {
      * @returns {object}
      */
     const _fnGetElSettings = function (el) {
-        const oSettings = { ...sL.settings, ...el.dataset }
+        const oSettings = { ...sL.settings, ..._fnGetData(el) }
         delete oSettings.aSrchLtElsOpts
         oSettings.dia = _fnParsePx(oSettings.dia, _Defaults.dia)
         oSettings.blur = _fnParsePx(oSettings.blur, _Defaults.blur)
@@ -431,7 +529,6 @@ export default function searchLights() {
             _oLastOptions = oOptions
             _oReducedMotion.addEventListener('change', _fnMotionChange)
         } else if (!sL.settings) {
-            sL._build()
             sL._init(_oLastOptions)
         }
     }
@@ -594,7 +691,8 @@ export default function searchLights() {
 
         // create a new settings obj by merging the incoming options with _Defaults
         const { aSrchLtElsOpts: aDefaultEls, ...oDefaults } = _Defaults
-        const { aSrchLtElsOpts: aUserEls, ...oTopLevel } = sL.options ?? {}
+        const { aSrchLtElsOpts: aUserEls, ...oUserOptions } = sL.options ?? {}
+        const oTopLevel = { ..._fnGetWrapperOptions(), ...oUserOptions }
         sL.settings = { ...oDefaults, ...oTopLevel }
 
         // Elements in the DOM take the place of the default searchLights
@@ -668,6 +766,7 @@ export default function searchLights() {
     sL.bEnableShowHide = true
     // Don't start if the visitor has asked their device for less motion
     sL.bRespectReducedMotion = true
+    const _oDefaultSettings = { ...sL }
 
     // * searchLight Private objects
     sL._data = {}
@@ -764,8 +863,13 @@ export default function searchLights() {
                         aCopySrchLtEls[property] !== undefined &&
                         aCopySrchLtEls[property] !== null
                     ) {
+                        // Attributes have no capitals, so fooBar is data-sl-foo-bar
+                        const sName = property.replace(
+                            /[A-Z]/g,
+                            (s) => `-${s.toLowerCase()}`
+                        )
                         nCanvas.setAttribute(
-                            `data-${property}`,
+                            `data-sl-${sName}`,
                             `${aCopySrchLtEls[property]}`
                         )
                     }
@@ -998,6 +1102,10 @@ export default function searchLights() {
         _oReducedMotion?.removeEventListener('change', _fnMotionChange)
         _oLastOptions = undefined
 
+        // Forget the wrapper's settings, as they may have changed by next time
+        Object.assign(sL, _oReplacedSettings)
+        _oReplacedSettings = {}
+
         // Make sure we have already been initialised
         if (!sL.settings) return sL
 
@@ -1011,6 +1119,8 @@ export default function searchLights() {
                 // stop any timers still running
                 clearTimeout(_wmVisibility.get(el)?.iTimer)
                 _wmVisibility.delete(el)
+                // Those from the HTML go back if we start again
+                if (_wmOrigins.has(el) && el.isConnected) _aRemovedEls.push(el)
                 el.setAttribute('hidden', '')
                 el.remove()
             })
@@ -1052,14 +1162,23 @@ export default function searchLights() {
     sL._init = function (oOptions) {
         // Destroy any preexisting initialisation
         sL._destroy()
+        // Put back any elements that came from the HTML, unless somebody else has
+        sL._build(_aRemovedEls.filter((el) => !el.isConnected))
+        _aRemovedEls = []
 
         // Start again, or stop, if the visitor changes their motion preference
         _oLastOptions = oOptions
         _oReducedMotion?.addEventListener('change', _fnMotionChange)
-        if (oOptions?.bRespectReducedMotion !== undefined) {
-            sL.bRespectReducedMotion = oOptions.bRespectReducedMotion
-        }
+        _fnApplySettings(oOptions)
         if (_fnIsMotionReduced()) return sL
+
+        // There is nowhere to follow the pointer
+        if (!document.querySelector(sL.sParentEl)) {
+            console.warn(
+                `searchLights: nothing on the page matches '${sL.sParentEl}', so there is no parent element to light up.`
+            )
+            return sL
+        }
 
         // Bail if browser doesn't support blending modes
         if (!_fnSupportsBlend()) return sL
