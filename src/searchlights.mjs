@@ -18,8 +18,6 @@ export default function searchLights() {
         opacity: 0.8,
         easing: 'ease-out',
         timing: 90,
-        width: undefined,
-        height: undefined,
         color: undefined,
         zindex: 0,
         // SVG path data, or undefined for a circle

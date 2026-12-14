@@ -305,7 +305,6 @@ Set these in `options` to apply them to every searchlight, or in an entry of `op
 | `zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
 | `leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
 | `drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
-| `height`, `width` | | `undefined` | Not used. Each canvas is sized to fit its `dia` and `blur`. |
 | `aSrchLtElsOpts` | `array` | red, green and blue | Only in the top-level `options`. Creates one searchlight for each entry. An entry can hold any of these options, and anything missing is taken from the top level. |
 
 ### Callbacks
