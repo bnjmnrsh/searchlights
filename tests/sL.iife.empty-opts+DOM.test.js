@@ -19,6 +19,9 @@ describe('_init() with options, no aSrchLtElsOpts', () => {
             height: undefined,
             color: 'red',
             zindex: 0,
+            shape: undefined,
+            leave: 'fade',
+            drift: 2500,
             food: 'tacos',
             z: '1',
         }

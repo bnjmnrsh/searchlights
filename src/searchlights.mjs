@@ -22,6 +22,13 @@ export default function searchLights() {
         height: undefined,
         color: undefined,
         zindex: 0,
+        // SVG path data, or undefined for a circle
+        shape: undefined,
+        // 'fade', 'stay', or a CSS position such as 'center' or 'right 2em bottom 20%'.
+        // If undefined, it depends on bEnableShowHide
+        leave: undefined,
+        // How long it takes to drift back to the leave position
+        drift: 2500,
     }
     // Anything not set here comes from the top-level options
     _Defaults.aSrchLtElsOpts = [
@@ -52,6 +59,20 @@ export default function searchLights() {
     const _wmVisibility = new WeakMap()
     // The style element added by this instance
     let _nBaseStyleEl
+    // Is the pointer somewhere other than over the parent?
+    let _bAway = true
+    // Waiting to act on a finger being lifted
+    let _iLeaveTimer
+    // Watches the size of the parent
+    let _oResizeObserver
+    // Positions we have already measured, until something changes size
+    const _mPositions = new Map()
+    // The options last passed to _init(), in case we need to start again
+    let _oLastOptions
+    // Has the visitor asked their device for less motion?
+    const _oReducedMotion = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)'
+    )
 
     // * Private internal helper methods
     /**
@@ -192,19 +213,240 @@ export default function searchLights() {
         delete oSettings.aSrchLtElsOpts
         oSettings.dia = _fnParsePx(oSettings.dia, _Defaults.dia)
         oSettings.blur = _fnParsePx(oSettings.blur, _Defaults.blur)
+        oSettings.drift = _fnParsePx(oSettings.drift, _Defaults.drift)
+        if (
+            !['fade', 'stay'].includes(oSettings.leave) &&
+            !_fnIsPosition(oSettings.leave)
+        ) {
+            oSettings.leave = sL.bEnableShowHide ? 'fade' : 'stay'
+        }
         return oSettings
     }
 
     /**
-     * Convert the pointer's position into coordinates for an element.
-     * These are relative to its nearest positioned ancestor, or the page if there isn't one.
+     * Is this a position, in any form that CSS understands?
      *
-     * @param {event object} e
+     * @param {string} sPosition
+     * @returns {boolean}
+     */
+    const _fnIsPosition = (sPosition) =>
+        typeof sPosition === 'string' &&
+        sPosition.trim() !== '' &&
+        Boolean(window.CSS?.supports('object-position', sPosition))
+
+    /**
+     * Turn a CSS position into pixels, by asking the browser to do it.
+     * This way it can use any unit, calc(), and distances from any side.
+     *
+     * @param {string} sPosition such as 'center', '25% 75%' or 'right 2em bottom 20%'
+     * @param {number} fWidth of the area it is in
+     * @param {number} fHeight
+     * @returns {object} { x, y } from the top left of that area
+     */
+    const _fnMeasurePosition = function (sPosition, fWidth, fHeight) {
+        const sKey = [sPosition, fWidth, fHeight].join()
+        if (_mPositions.has(sKey)) return _mPositions.get(sKey)
+
+        // Add a box of the same size for a moment, out of sight, with a point inside it
+        const nBox = document.createElement('div')
+        const nPoint = document.createElement('div')
+        nBox.style.cssText = `all: initial; position: fixed; visibility: hidden; font-size: inherit; width: ${fWidth}px; height: ${fHeight}px`
+        nBox.style.backgroundPosition = sPosition
+        nBox.append(nPoint)
+        sL._data._nSrchLtsParent.append(nBox)
+
+        // The browser splits the position in two, and counts both from the top left
+        const oBoxStyle = window.getComputedStyle(nBox)
+        nPoint.style.cssText = `position: absolute; left: ${oBoxStyle.backgroundPositionX}; top: ${oBoxStyle.backgroundPositionY}`
+        const oPointStyle = window.getComputedStyle(nPoint)
+        const oPosition = {
+            x: parseFloat(oPointStyle.left) || 0,
+            y: parseFloat(oPointStyle.top) || 0,
+        }
+        nBox.remove()
+        _mPositions.set(sKey, oPosition)
+        return oPosition
+    }
+
+    /**
+     * Does an element return to a position when the pointer leaves?
+     *
      * @param {Element} el
+     * @returns {boolean}
+     */
+    const _fnHasHome = (el) => _fnIsPosition(_fnGetElSettings(el).leave)
+
+    /**
+     * Find the size and position of SVG path data, in its own units.
+     *
+     * @param {string} sPath
+     * @returns {object|null} { x, y, width, height }, or null if it can't be drawn
+     */
+    const _fnMeasurePath = function (sPath) {
+        // Only an SVG in the page can be measured, so add one for a moment, out of sight
+        const sNamespace = 'http://www.w3.org/2000/svg'
+        const nSvg = document.createElementNS(sNamespace, 'svg')
+        const nPath = document.createElementNS(sNamespace, 'path')
+        nSvg.style.cssText = 'position:absolute;width:0;height:0'
+        nPath.setAttribute('d', sPath)
+        nSvg.append(nPath)
+        document.body.append(nSvg)
+        const oBox = nPath.getBBox?.()
+        nSvg.remove()
+        return oBox?.width && oBox?.height ? oBox : null
+    }
+
+    /**
+     * Find the part of the parent that can be seen, as it may be larger than the window,
+     * or inside something that scrolls.
+     *
+     * @returns {object} { left, top, right, bottom } in window coordinates
+     */
+    const _fnGetVisibleParent = function () {
+        const oWhole = sL._data._nSrchLtsParent.getBoundingClientRect()
+        let { left, top, right, bottom } = oWhole
+        const fnClip = function (oRect) {
+            left = Math.max(left, oRect.left)
+            top = Math.max(top, oRect.top)
+            right = Math.min(right, oRect.right)
+            bottom = Math.min(bottom, oRect.bottom)
+        }
+
+        // The body is left out, as its overflow belongs to the window
+        let n = sL._data._nSrchLtsParent.parentElement
+        while (n && n !== document.body && n !== document.documentElement) {
+            if (window.getComputedStyle(n).overflow !== 'visible') {
+                fnClip(n.getBoundingClientRect())
+            }
+            n = n.parentElement
+        }
+        fnClip({
+            left: 0,
+            top: 0,
+            right: window.innerWidth,
+            bottom: window.innerHeight,
+        })
+
+        // If it is out of sight altogether, use all of it
+        return right > left && bottom > top
+            ? { left, top, right, bottom }
+            : oWhole
+    }
+
+    /**
+     * Send elements to the position they return to, if they have one.
+     *
+     * @param {nodeList} nl
+     * @param {boolean} [bAtOnce=false] go straight there, rather than drifting
+     */
+    const _fnSendHome = function (nl, bAtOnce = false) {
+        const aEls = [...nl].filter(_fnHasHome)
+        if (!aEls.length) return
+
+        // Measure everything before moving anything, to avoid needless reflows
+        const mOrigins = _fnGetOrigins(aEls)
+        const { left, top, right, bottom } = _fnGetVisibleParent()
+
+        aEls.forEach(function (el) {
+            const { leave, drift } = _fnGetElSettings(el)
+            const oHome = _fnMeasurePosition(leave, right - left, bottom - top)
+            const oOrigin = mOrigins.get(el.parentElement)
+            const x = left + oHome.x - oOrigin.x
+            const y = top + oHome.y - oOrigin.y
+            const sTranslate = `${x}px ${y}px`
+            // Already there, or on the way
+            if (el.style.translate === sTranslate) return
+
+            _fnSetTiming(el, bAtOnce ? 0 : drift)
+            _fnSetEasing(el, 'ease-in-out')
+            el.style.translate = sTranslate
+        })
+    }
+
+    /**
+     * Give elements back their own timing and easing, once the pointer has returned.
+     */
+    const _fnWake = function () {
+        clearTimeout(_iLeaveTimer)
+        if (!_bAway) return
+        _bAway = false
+        sL._data._nlSrchLtsEls.forEach(function (el) {
+            const { timing, easing } = _fnGetElSettings(el)
+            // Without inline styles, clear ours so the style sheet applies
+            _fnSetTiming(el, timing)
+            _fnSetEasing(el, easing)
+            if (!sL.bUseInlineStyles) {
+                el.style.transitionDuration = ''
+                el.style.transitionTimingFunction = ''
+            }
+        })
+    }
+
+    /**
+     * Keep waiting elements in position when the window or parent changes size,
+     * or the page scrolls.
+     */
+    const _fnKeepHome = function () {
+        if (_bAway) _fnSendHome(sL._data._nlSrchLtsEls)
+    }
+
+    /**
+     * The window has changed size, so units such as vw and em may have too.
+     */
+    const _fnWindowResize = function () {
+        _mPositions.clear()
+        _fnKeepHome()
+    }
+
+    /**
+     * Put waiting elements straight into position, without drifting.
+     */
+    const _fnSettle = function () {
+        _mPositions.clear()
+        if (_bAway) _fnSendHome(sL._data._nlSrchLtsEls, true)
+    }
+
+    /**
+     * The parent has changed size, for example as images and style sheets load.
+     * Until the page has finished loading it is still taking shape, so don't drift yet.
+     */
+    const _fnParentResize = function () {
+        document.readyState === 'complete' ? _fnKeepHome() : _fnSettle()
+    }
+
+    /**
+     * Should we leave the page alone, as the visitor has asked for less motion?
+     *
+     * @returns {boolean}
+     */
+    const _fnIsMotionReduced = () =>
+        sL.bRespectReducedMotion && Boolean(_oReducedMotion?.matches)
+
+    /**
+     * Stop, or start again, if the visitor changes their motion preference.
+     */
+    const _fnMotionChange = function () {
+        if (_fnIsMotionReduced()) {
+            const oOptions = _oLastOptions
+            sL._destroy()
+            // _destroy() stops listening, but the preference may change back
+            _oLastOptions = oOptions
+            _oReducedMotion.addEventListener('change', _fnMotionChange)
+        } else if (!sL.settings) {
+            sL._build()
+            sL._init(_oLastOptions)
+        }
+    }
+
+    /**
+     * Find where elements are positioned from, in window coordinates.
+     * This is the corner of their nearest positioned ancestor, or the page if there isn't one.
+     *
+     * @param {Element} nParent
      * @returns {object} { x, y }
      */
-    const _fnGetPosition = function (e, el) {
-        let n = el.parentElement
+    const _fnGetOrigin = function (nParent) {
+        let n = nParent
         while (n && n !== document.documentElement) {
             const oStyle = window.getComputedStyle(n)
             if (
@@ -215,21 +457,28 @@ export default function searchLights() {
                 // The rect of the page's own scroller already includes its scroll
                 const bIsPage = n === document.scrollingElement
                 return {
-                    x:
-                        e.clientX -
-                        oRect.left -
-                        n.clientLeft +
-                        (bIsPage ? 0 : n.scrollLeft),
-                    y:
-                        e.clientY -
-                        oRect.top -
-                        n.clientTop +
-                        (bIsPage ? 0 : n.scrollTop),
+                    x: oRect.left + n.clientLeft - (bIsPage ? 0 : n.scrollLeft),
+                    y: oRect.top + n.clientTop - (bIsPage ? 0 : n.scrollTop),
                 }
             }
             n = n.parentElement
         }
-        return { x: e.pageX, y: e.pageY }
+        return { x: -window.scrollX, y: -window.scrollY }
+    }
+
+    /**
+     * Elements with the same parent share an origin, so only work each one out once.
+     *
+     * @param {Element[]} aEls
+     * @returns {Map} origins, by parent element
+     */
+    const _fnGetOrigins = function (aEls) {
+        const mOrigins = new Map()
+        aEls.forEach(function ({ parentElement: nParent }) {
+            if (mOrigins.has(nParent)) return
+            mOrigins.set(nParent, _fnGetOrigin(nParent))
+        })
+        return mOrigins
     }
 
     /**
@@ -250,11 +499,34 @@ export default function searchLights() {
     }
 
     /**
+     * Show an element, fading it in if it was hidden.
+     *
+     * @param {Element} el
+     * @param {object} sLObj searchLights object
+     */
+    const _fnShowEl = function (el, sLObj) {
+        // This runs for every move of the pointer, so stop early if there is nothing to do
+        if (_wmVisibility.get(el)?.bShow) return
+        const { opacity, timing } = _fnGetElSettings(el)
+        el.removeAttribute('hidden')
+        _fnSetVisibility(
+            el,
+            true,
+            function () {
+                // Without inline styles, clear our 0 so the style sheet applies
+                el.style.opacity = sLObj.bUseInlineStyles ? opacity : ''
+            },
+            timing
+        )
+    }
+
+    /**
      * PointerFollow Event Listener callback
      *
      * @param {event object} e
      */
     const _fnPointerFollow = function (e) {
+        _fnWake()
         sL.m.fnFollowPtr(e, sL._data._nlSrchLtsEls)
         sL.fnPtrMoveCallbk(e, sL)
     }
@@ -265,6 +537,7 @@ export default function searchLights() {
      * @param {event object} e
      */
     const _fnPointerEnter = function (e) {
+        _fnWake()
         // Move to the pointer while still hidden, so they don't slide in from elsewhere
         sL.m.fnFollowPtr(e, sL._data._nlSrchLtsEls)
         sL.m.fnSrchLtElsShow(sL._data._nlSrchLtsEls, e, sL)
@@ -277,7 +550,21 @@ export default function searchLights() {
      * @param {event object} e
      */
     const _fnPointerLeave = function (e) {
-        sL.m.fnSrchLtElsHide(sL._data._nlSrchLtsEls, e, sL)
+        const fnLeave = function () {
+            _bAway = true
+            sL.m.fnSrchLtElsHide(sL._data._nlSrchLtsEls, e, sL)
+        }
+        clearTimeout(_iLeaveTimer)
+        if (e.pointerType === 'touch') {
+            // A finger leaves as soon as it is lifted, so after a tap
+            // give the elements time to arrive, and a second to be seen
+            const aTimings = [...sL._data._nlSrchLtsEls].map(
+                (el) => Number(_fnGetElSettings(el).timing) || 0
+            )
+            _iLeaveTimer = setTimeout(fnLeave, Math.max(0, ...aTimings) + 1000)
+        } else {
+            fnLeave()
+        }
         sL.fnPtrLeaveCallbk(e, sL)
     }
 
@@ -378,8 +665,11 @@ export default function searchLights() {
     sL.sTargetClass = '.searchlight'
     // Prevent most inline styles on searchLight elements
     sL.bUseInlineStyles = true
-    // Enables the hiding of searchLight elements when the pointer exits the parent El
+    // Enables the hiding of searchLight elements when the pointer exits the parent El.
+    // Elements with their own leave setting ignore this.
     sL.bEnableShowHide = true
+    // Don't start if the visitor has asked their device for less motion
+    sL.bRespectReducedMotion = true
 
     // * searchLight Private objects
     sL._data = {}
@@ -405,9 +695,10 @@ export default function searchLights() {
         if (!_fnIsNodeList(nl)) return
 
         // Measure everything before moving anything, to avoid needless reflows
-        const aPositions = [...nl].map((el) => _fnGetPosition(e, el))
-        nl.forEach(function (el, i) {
-            el.style.translate = `${aPositions[i].x}px ${aPositions[i].y}px`
+        const mOrigins = _fnGetOrigins([...nl])
+        nl.forEach(function (el) {
+            const { x, y } = mOrigins.get(el.parentElement)
+            el.style.translate = `${e.clientX - x}px ${e.clientY - y}px`
         })
         sL.m.fnSrchLtElsShow(nl, e, sL)
     }
@@ -507,8 +798,9 @@ export default function searchLights() {
         const { dia, blur } = _fnGetElSettings(canvasEl)
 
         // Set height and width of canvas element
-        canvasEl.width = dia + blur * 2
-        canvasEl.height = dia + blur * 2
+        // A blur fades out over about three times its value, on every side
+        canvasEl.width = dia + blur * 6
+        canvasEl.height = dia + blur * 6
 
         return canvasEl.getContext('2d')
     }
@@ -524,10 +816,11 @@ export default function searchLights() {
         // Only a canvas context has a canvas property
         if (!ctx?.canvas) return
 
-        const { dia, blur, color } = oSettings
-        // Safari doesn't support ctx.filter, so for soft edges we draw the circle
+        const { dia, blur, color, shape } = oSettings
+        // Safari doesn't support ctx.filter, so for soft edges we draw the shape
         // out of sight to the left of the canvas, leaving only its blurred shadow in view.
         const iOffset = ctx.canvas.width * 2
+        const iCenter = ctx.canvas.width / 2
 
         // Reading fillStyle back gives us black if color is missing or invalid
         ctx.fillStyle = color
@@ -537,14 +830,22 @@ export default function searchLights() {
         // A shadow is half as soft as the same value of blur()
         ctx.shadowBlur = blur * 2
         ctx.shadowOffsetX = iOffset
+
+        const oBox = shape && _fnMeasurePath(shape)
+        if (oBox) {
+            // Fit the longest side of the shape to the diameter, and center it
+            const fScale = dia / Math.max(oBox.width, oBox.height)
+            ctx.save()
+            ctx.translate(iCenter - iOffset, iCenter)
+            ctx.scale(fScale, fScale)
+            ctx.translate(-oBox.x - oBox.width / 2, -oBox.y - oBox.height / 2)
+            ctx.fill(new Path2D(shape))
+            ctx.restore()
+            return
+        }
+
         ctx.beginPath()
-        ctx.arc(
-            dia / 2 + blur - iOffset,
-            dia / 2 + blur,
-            dia / 2,
-            0,
-            Math.PI * 2
-        )
+        ctx.arc(iCenter - iOffset, iCenter, dia / 2, 0, Math.PI * 2)
         ctx.closePath()
         ctx.fill()
     }
@@ -558,45 +859,36 @@ export default function searchLights() {
      */
     sL.m.fnSrchLtElsShow = function (nodeList, e, sLObj = sL) {
         if (!_fnIsNodeList(nodeList)) return
-        nodeList.forEach(function (el) {
-            const { opacity, timing } = _fnGetElSettings(el)
-            el.removeAttribute('hidden')
-            _fnSetVisibility(
-                el,
-                true,
-                function () {
-                    // Without inline styles, clear our 0 so the style sheet applies
-                    el.style.opacity = sLObj.bUseInlineStyles ? opacity : ''
-                },
-                timing
-            )
-        })
+        nodeList.forEach((el) => _fnShowEl(el, sLObj))
     }
 
     /**
-     * Hide the srchLt elements with a nice opacity decay based on the element's timing.
+     * When the pointer leaves, do what each element's leave setting asks:
+     * send it back to a position, leave it where it is, or
+     * hide it with a nice opacity decay based on the element's timing.
      *
      * @param {nodeList} nodeList
      * @param {Event} e
-     * @param {object} [sLObj=sL] searchLights object
      */
-    sL.m.fnSrchLtElsHide = function (nodeList, e, sLObj = sL) {
+    sL.m.fnSrchLtElsHide = function (nodeList) {
         if (!nodeList) return
+        _fnSendHome(nodeList)
         nodeList.forEach(function (el) {
-            if (sLObj.bEnableShowHide) {
-                // dial down the opacity
-                el.style.opacity = '0'
+            const { leave, timing } = _fnGetElSettings(el)
+            if (leave !== 'fade') return
 
-                // hide DOM after transition completed
-                _fnSetVisibility(
-                    el,
-                    false,
-                    function () {
-                        el.setAttribute('hidden', '')
-                    },
-                    _fnGetElSettings(el).timing
-                )
-            }
+            // dial down the opacity
+            el.style.opacity = '0'
+
+            // hide DOM after transition completed
+            _fnSetVisibility(
+                el,
+                false,
+                function () {
+                    el.setAttribute('hidden', '')
+                },
+                timing
+            )
         })
     }
 
@@ -623,6 +915,14 @@ export default function searchLights() {
         node.addEventListener('pointermove', _fnPointerFollow, false)
         node.addEventListener('pointerenter', _fnPointerEnter, false)
         node.addEventListener('pointerleave', _fnPointerLeave, false)
+        window.addEventListener('resize', _fnWindowResize)
+        // Scroll events don't bubble, so capture them to hear from any element
+        window.addEventListener('scroll', _fnKeepHome, true)
+        window.addEventListener('load', _fnSettle)
+        if (window.ResizeObserver) {
+            _oResizeObserver = new ResizeObserver(_fnParentResize)
+            _oResizeObserver.observe(node)
+        }
     }
 
     /**
@@ -635,6 +935,10 @@ export default function searchLights() {
         node.removeEventListener('pointermove', _fnPointerFollow, false)
         node.removeEventListener('pointerenter', _fnPointerEnter, false)
         node.removeEventListener('pointerleave', _fnPointerLeave, false)
+        window.removeEventListener('resize', _fnWindowResize)
+        window.removeEventListener('scroll', _fnKeepHome, true)
+        window.removeEventListener('load', _fnSettle)
+        _oResizeObserver?.disconnect()
     }
 
     /**
@@ -693,10 +997,14 @@ export default function searchLights() {
      * @returns {object} searchLights
      */
     sL._destroy = function () {
+        _oReducedMotion?.removeEventListener('change', _fnMotionChange)
+        _oLastOptions = undefined
+
         // Make sure we have already been initialised
         if (!sL.settings) return sL
 
         // Remove event listeners
+        clearTimeout(_iLeaveTimer)
         sL.m.fnEventsDestroy()
         // Remove elements we built from Options and added to DOM
         // Not ALL srchLt elements may have been on the DOM initially
@@ -722,6 +1030,8 @@ export default function searchLights() {
         sL.fnPtrLeaveCallbk = function () {}
         sL.fnPtrEnterCallbk = function () {}
 
+        _mPositions.clear()
+
         // remove our style element, leaving those of any other instances
         _nBaseStyleEl?.remove()
         _nBaseStyleEl = undefined
@@ -745,6 +1055,14 @@ export default function searchLights() {
         // Destroy any preexisting initialisation
         sL._destroy()
 
+        // Start again, or stop, if the visitor changes their motion preference
+        _oLastOptions = oOptions
+        _oReducedMotion?.addEventListener('change', _fnMotionChange)
+        if (oOptions?.bRespectReducedMotion !== undefined) {
+            sL.bRespectReducedMotion = oOptions.bRespectReducedMotion
+        }
+        if (_fnIsMotionReduced()) return sL
+
         // Bail if browser doesn't support blending modes
         if (!_fnSupportsBlend()) return sL
 
@@ -759,6 +1077,13 @@ export default function searchLights() {
 
         // Create event listeners
         sL.m.fnEventsCreate()
+
+        // Elements that return to a position start there too
+        _bAway = true
+        _fnSendHome(sL._data._nlSrchLtsEls)
+        sL._data._nlSrchLtsEls.forEach(function (el) {
+            if (_fnHasHome(el)) _fnShowEl(el, sL)
+        })
 
         // return updated srchLts object
         return sL

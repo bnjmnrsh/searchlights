@@ -1,6 +1,6 @@
 {
     "name": "searchlights.js",
-    "version": "0.0.3",
+    "version": "0.1.0",
     "description": "A JS plugin to turn your cursor into an array of searchlights.",
     "source": "src/searchlights.js",
     "main": "dist/searchlights.js",
