@@ -344,7 +344,11 @@ To have more than one set of searchlights on a page, give each its own `sTargetC
 
 ### Replacing methods
 
-The methods in `searchLights().m` can be replaced one at a time, by passing your own in `m`. For example, this draws each searchlight as a gradient, which the [`shape`](#shapes) option can't do:
+The plugin keeps its main functions in an object called `m`, and calls them by name. Pass a function with the same name, and the plugin will call yours instead of its own. The rest stay as they are.
+
+Unlike a [callback](#callbacks), which runs after the plugin has done its work, your method has to do the whole job itself. Names that aren't in the table below are ignored.
+
+For example, this draws each searchlight as a gradient, which the [`shape`](#shapes) option can't do:
 
 ```javascript
 searchLights()._init({
