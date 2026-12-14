@@ -507,8 +507,9 @@ export default function searchLights() {
         const { dia, blur } = _fnGetElSettings(canvasEl)
 
         // Set height and width of canvas element
-        canvasEl.width = dia + blur * 2
-        canvasEl.height = dia + blur * 2
+        // A blur fades out over about three times its value, on every side
+        canvasEl.width = dia + blur * 6
+        canvasEl.height = dia + blur * 6
 
         return canvasEl.getContext('2d')
     }
@@ -528,6 +529,7 @@ export default function searchLights() {
         // Safari doesn't support ctx.filter, so for soft edges we draw the circle
         // out of sight to the left of the canvas, leaving only its blurred shadow in view.
         const iOffset = ctx.canvas.width * 2
+        const iCenter = ctx.canvas.width / 2
 
         // Reading fillStyle back gives us black if color is missing or invalid
         ctx.fillStyle = color
@@ -538,13 +540,7 @@ export default function searchLights() {
         ctx.shadowBlur = blur * 2
         ctx.shadowOffsetX = iOffset
         ctx.beginPath()
-        ctx.arc(
-            dia / 2 + blur - iOffset,
-            dia / 2 + blur,
-            dia / 2,
-            0,
-            Math.PI * 2
-        )
+        ctx.arc(iCenter - iOffset, iCenter, dia / 2, 0, Math.PI * 2)
         ctx.closePath()
         ctx.fill()
     }

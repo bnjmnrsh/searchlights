@@ -127,7 +127,7 @@ describe('options', () => {
         document.body.innerHTML =
             '<canvas class="searchlight" data-dia="big" data-blur="-2"></canvas>'
         create()._init()
-        expect(document.querySelector('canvas').width).toBe(104)
+        expect(document.querySelector('canvas').width).toBe(112)
     })
 
     it('accepts elements that are not canvases', () => {
@@ -237,6 +237,15 @@ describe('drawing', () => {
         expect(alphas).toEqual([...alphas].sort((a, b) => a - b))
         expect(new Set(alphas).size).toBe(5)
         expect(pixel(canvas, 60)).toEqual([near(255), 0, 0, near(255)])
+    })
+
+    it('fades out completely before the edge of the canvas', () => {
+        for (const blur of [1, 10, 30]) {
+            document.querySelector('.one')?.remove()
+            const canvas = draw({ blur })
+            expect(pixel(canvas, 0)[3]).toBeLessThan(3)
+            expect(pixel(canvas, canvas.width - 1)[3]).toBeLessThan(3)
+        }
     })
 
     it('has hard edges when blur is 0', () => {
