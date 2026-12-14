@@ -74,12 +74,6 @@ export default function searchLights() {
      * Checks if the browser reports supporting mix-blend-mode.
      * Adds the class "mix-blend-mode" to body if the browser supports it.
      *
-     * A JS-based test is necessary here as IE11 doesn't support mix-blend-mode, nor does it
-     * support @supports.
-     *
-     * Note Safari has partial support, and will return true, despite not supporting the following:
-     * hue, saturation, color, and luminosity
-     *
      * https://caniuse.com/css-mixblendmode
      *
      * @returns {boolean}
@@ -751,7 +745,7 @@ export default function searchLights() {
         // Destroy any preexisting initialisation
         sL._destroy()
 
-        // Bail if browser doesn't support blending modes (see notes on Safari)
+        // Bail if browser doesn't support blending modes
         if (!_fnSupportsBlend()) return sL
 
         // Merge Defaults and user options into new sL.settings object

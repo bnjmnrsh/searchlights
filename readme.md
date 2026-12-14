@@ -33,13 +33,17 @@ The searchlights always sit under the pointer, so the plugin's base styles set `
 
 ## Browser Support
 
-`searchlights.js` will test the browser when initialised, adding the class `mix-blend-mode` to the `<body>` if it is supported. If the browser doesn't report support, the script will exit silently.
+| Browser | Minimum version |
+| --- | :---: |
+| Chrome | 104 |
+| Edge | 104 |
+| Firefox | 74 |
+| Safari | 14.1 |
+| Safari on iOS | 14.5 |
 
-> Note: Safari has partial support and will return true, though some modes are not supported, including hue, saturation, colour, and luminosity.
+These are the first versions to support both the CSS [`translate` property](https://developer.mozilla.org/en-US/docs/Web/CSS/translate), which moves the searchlights, and the JavaScript syntax used (ES2020). In older browsers the searchlights will not follow the pointer, or the script will not run.
 
-https://caniuse.com/css-mixblendmode
-
-Following the pointer also needs the CSS [`translate` property](https://developer.mozilla.org/en-US/docs/Web/CSS/translate), supported from Chrome 104, Firefox 72 and Safari 14.1.
+`searchlights.js` will also test for [`mix-blend-mode`](https://caniuse.com/css-mixblendmode) when initialised, adding the class `mix-blend-mode` to the `<body>` if it is supported. If it isn't, the script will exit silently.
 
 ## Blending mode keyword values
 
@@ -60,17 +64,15 @@ mix-blend-mode: soft-light;
 mix-blend-mode: difference;
 mix-blend-mode: exclusion;
 mix-blend-mode: hue;
-mix-blend-mode: saturation; /* * */
-mix-blend-mode: color; /* * */
-mix-blend-mode: luminosity; /* * */
+mix-blend-mode: saturation;
+mix-blend-mode: color;
+mix-blend-mode: luminosity;
 
 /* Global values */
 mix-blend-mode: initial;
 mix-blend-mode: inherit;
 mix-blend-mode: unset;
 ```
-
-\* These values are not supported in Safari; see [Browser Support](#browser-support).
 
 ## Styles
 
@@ -84,13 +86,27 @@ These base styles are added to the `<head>`. If you set `bUseInlineStyles: false
 }
 ```
 
+### Positioning
+
+Each searchlight is fixed at `left: 0` and `top: 0`, and the plugin moves it from there by updating the CSS `translate` property. Changing `left` and `top` makes the browser recalculate the page's layout every time the pointer moves; changing `translate` does not. A separate `transform` centres the searchlight on the pointer.
+
+If your own code works with the position of a searchlight, this means:
+
+| To | Do this |
+| --- | --- |
+| Find where it is | Use `el.getBoundingClientRect()`. `el.style.left` and `el.style.top` are always `0px`. |
+| Offset it from the pointer | Set `transform`, keeping the `-50%` that centres it: `transform: translate(calc(-50% + 20px), -50%)`. There is a [full example](#example-spreading-the-searchlights-out) below. |
+| Move it yourself | Replace the `fnFollowPtr` [method](#replacing-methods). A `translate` you set yourself is overwritten the next time the pointer moves. |
+
+Versions up to 0.0.3 set `left` and `top` instead.
+
 ## Configurations
 
 | Name | Value | Defaults | Description |
 | --- | :---: | :---: | --- |
 | `searchLights` | `{object}` | `undefined` | The `searchLights` object is the public API of `searchlights.js` and exposes a number of [methods](#public-methods) and options. |
 | `bEnableShowHide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. |
-| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to centre the element under the pointer), the dynamic positioning of the elements to follow the pointer, and an `opacity` of `0` while they fade out (see `bEnableShowHide`). |
+| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to centre the element under the pointer), `left`, `top` and `translate` (to [follow the pointer](#positioning)), and an `opacity` of `0` while they fade out (see `bEnableShowHide`). |
 | `sTargetClass` | `string` | `'.searchlight'` | CSS selector / class to be added to any searchlight DOM element. |
 | `sParentEl` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See `bEnableShowHide`. |
 | `options` | `{object}` | `undefined` | The options object is the primary configuration object of the public API. See the example below. |
@@ -220,4 +236,4 @@ searchLights()._init({
 })
 ```
 
-The plugin follows the pointer with the CSS `translate` property, and only sets `transform` once, to centre each element. If you set your own `transform`, include the `-50%` values to keep it centred.
+The plugin only sets `transform` once, so the callback is free to change it. See [Positioning](#positioning).
