@@ -15,8 +15,6 @@ describe('_init() with options, no aSrchLtElsOpts', () => {
             opacity: 0.8,
             easing: 'ease-out',
             timing: '900',
-            width: undefined,
-            height: undefined,
             color: 'red',
             zindex: 0,
             shape: undefined,

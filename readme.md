@@ -23,7 +23,7 @@ Fundamentally, you can just plunk the `searchlights.js` script in the footer of 
 </script>
 ```
 
-The searchlights cover the page's `<body>`, and blend with what is behind them. So the page needs some height, and a background. With the default colours and `screen` blend mode, a dark background works best, and they can't be seen at all on white:
+The searchlights cover the page's `<body>`, and blend with what is behind them. So the page needs some height, and a background. With the default colors and `screen` blend mode, a dark background works best, and they can't be seen at all on white:
 
 ```css
 body {
@@ -84,7 +84,7 @@ Each searchlight is drawn once, and then only moved. Nothing runs while the poin
 
 These are the first versions to support both the CSS [`translate` property](https://developer.mozilla.org/en-US/docs/Web/CSS/translate), which moves the searchlights, and the JavaScript syntax used (ES2020). In older browsers the searchlights will not follow the pointer, or the script will not run.
 
-`searchlights.js` will also test for [`mix-blend-mode`](https://caniuse.com/css-mixblendmode) when initialised, adding the class `mix-blend-mode` to the `<body>` if it is supported. If it isn't, the script will exit silently.
+`searchlights.js` will also test for [`mix-blend-mode`](https://caniuse.com/css-mixblendmode) when initialized, adding the class `mix-blend-mode` to the `<body>` if it is supported. If it isn't, the script will exit silently.
 
 ## Blending mode keyword values
 
@@ -129,14 +129,14 @@ These base styles are added to the `<head>`. If you set `bUseInlineStyles: false
 
 ### Positioning
 
-Each searchlight is fixed at `left: 0` and `top: 0`, and the plugin moves it from there by updating the CSS `translate` property. Changing `left` and `top` makes the browser recalculate the page's layout every time the pointer moves; changing `translate` does not. A separate `transform` centres the searchlight on the pointer.
+Each searchlight is fixed at `left: 0` and `top: 0`, and the plugin moves it from there by updating the CSS `translate` property. Changing `left` and `top` makes the browser recalculate the page's layout every time the pointer moves; changing `translate` does not. A separate `transform` centers the searchlight on the pointer.
 
 If your own code works with the position of a searchlight, this means:
 
 | To | Do this |
 | --- | --- |
 | Find where it is | Use `el.getBoundingClientRect()`. `el.style.left` and `el.style.top` are always `0px`. |
-| Offset it from the pointer | Set `transform`, keeping the `-50%` that centres it: `transform: translate(calc(-50% + 20px), -50%)`. There is a [full example](#example-spreading-the-searchlights-out) below. |
+| Offset it from the pointer | Set `transform`, keeping the `-50%` that centers it: `transform: translate(calc(-50% + 20px), -50%)`. There is a [full example](#example-spreading-the-searchlights-out) below. |
 | Move it yourself | Replace the `fnFollowPtr` [method](#replacing-methods). A `translate` you set yourself is overwritten the next time the pointer moves. |
 
 Versions before 0.1.0 set `left` and `top` instead.
@@ -149,7 +149,7 @@ The `leave` setting decides what a searchlight does when the pointer leaves the 
 | --- | --- |
 | `'fade'` | It fades out where it is, and fades back in when the pointer returns. This is the default. |
 | `'stay'` | It stays where it is. |
-| `'center'` | It drifts back to the centre of the parent element. |
+| `'center'` | It drifts back to the center of the parent element. |
 | Any other position | It drifts back to that position in the parent element. |
 
 Positions are written as they are for the CSS [`object-position`](https://developer.mozilla.org/en-US/docs/Web/CSS/object-position) property, so they can use any CSS unit and start from any side:
@@ -160,7 +160,7 @@ Positions are written as they are for the CSS [`object-position`](https://develo
 | `'120px 4em'` | 120 pixels from the left, and 4em from the top |
 | `'right 10vw bottom 20%'` | 10vw from the right, and 20% from the bottom |
 | `'left'` | On the left edge, halfway down |
-| `'calc(50% - 100px) 50%'` | 100 pixels to the left of the centre |
+| `'calc(50% - 100px) 50%'` | 100 pixels to the left of the center |
 
 Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there.
 
@@ -186,32 +186,20 @@ searchLights()._init({
 })
 ```
 
-If an SVG file has several paths, join their data together with spaces. Only the outline is used: colours and strokes are not. Anything that isn't path data gives you a circle.
+If an SVG file has several paths, join their data together with spaces. Only the outline is used: colors and strokes are not. Anything that isn't path data gives you a circle.
+
+There is a second way to change what is drawn, which is to replace the plugin's `fnDraw` method:
+
+| To draw | Use |
+| --- | --- |
+| A different outline in one color, with soft edges | `shape`. The plugin handles the size, color and `blur`, and each searchlight can have its own. |
+| Anything else, such as gradients, images or several colors | [`fnDraw`](#replacing-methods). You do all of the drawing, for every searchlight. |
 
 ## Configurations
 
-| Name | Value | Defaults | Description |
-| --- | :---: | :---: | --- |
-| `searchLights` | `{object}` | `undefined` | The `searchLights` object is the public API of `searchlights.js` and exposes a number of [methods](#public-methods) and options. |
-| `bEnableShowHide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. Only applies to those without a [`leave`](#when-the-pointer-leaves) setting: `true` is the same as `'fade'`, and `false` the same as `'stay'`. |
-| `bRespectReducedMotion` | `bool` | `true` | When `true`, the plugin does not run for visitors who have asked their device for [less motion](#reduced-motion). |
-| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to centre the element under the pointer), `left`, `top` and `translate` (to [follow the pointer](#positioning)), an `opacity` of `0` while they fade out, and `transition-duration` and `transition-timing-function` while they drift back to a position (see [`leave`](#when-the-pointer-leaves)). |
-| `sTargetClass` | `string` | `'.searchlight'` | CSS selector / class to be added to any searchlight DOM element. |
-| `sParentEl` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See [`leave`](#when-the-pointer-leaves). |
-| `options` | `{object}` | `undefined` | The options object is the primary configuration object of the public API. See the example below. |
-| `options.blur` | `int` | `3` | Sets the global default edge blur value in `px` of the drawn searchlight elements. |
-| `options.color` | `string` | `undefined` | Takes any valid CSS color value. This top-level option becomes the default color of the pixels drawn for each searchlight if not specifically set on individual entries in `options.aSrchLtElsOpts`. |
-| `options.dia` | `int` | `100` | Sets the diameter in `px` of the drawn searchlight elements. |
-| `options.height`, `options.width` | `int` | `undefined` | These values are calculated dynamically and are placeholders for future work. |
-| `options.blend` | `string` | `'screen'` | Sets the CSS `mix-blend-mode` of searchlight elements. [Full list of blending mode keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/mix-blend-mode). |
-| `options.opacity` | `float` | `0.8` | Sets the inline CSS `opacity` of searchlight elements. CSS uses values between `0` and `1`. |
-| `options.easing` | `string` | `'ease-out'` | Sets the inline CSS `transition-timing-function` of searchlight elements. [Full list of keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function). |
-| `options.timing` | `int` | `90` | Sets the inline CSS `transition-duration` of searchlight elements in milliseconds. When setting up custom pointers, use varying `timing` values to create different effects. |
-| `options.zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
-| `options.shape` | `string` | `undefined` | SVG path data for the [shape](#shapes) of searchlight elements. They are circles if this is not set. |
-| `options.leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
-| `options.drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
-| `options.aSrchLtElsOpts` | `array` | `_Defaults.aSrchLtElsOpts` | An array of individual searchlight element setting objects used to add searchlight elements to the DOM dynamically. Anything not specifically set is taken from the top-level `options` above. Each entry can hold any `options` property for fine control. Keep in mind that the only "required" per-element property is `color`. Without a valid CSS color value, the searchlight elements will be drawn in black, which is invisible with the default `screen` blend mode. |
+There are two ways to set up your searchlights: pass an object to `_init()`, or add elements to your HTML. If you do neither, you get three: red, green and blue.
+
+### With JavaScript
 
 ```javascript
 const srchLts = {
@@ -222,7 +210,7 @@ const srchLts = {
     bRespectReducedMotion: true,
 }
 
-// General settings for all pointers
+// Defaults for every searchlight
 srchLts.options = {
     blur: 3,
     dia: 100,
@@ -231,15 +219,10 @@ srchLts.options = {
     easing: 'ease-out',
     timing: 90,
     zindex: 0,
-    width: undefined,
-    height: undefined,
-    color: undefined,
-    shape: undefined,
-    leave: undefined,
     drift: 2500,
 }
 
-// Pointer elements with options defined
+// One entry for each searchlight
 srchLts.options.aSrchLtElsOpts = [
     {
         classes: ['red'],
@@ -273,11 +256,82 @@ srchLts.options.aSrchLtElsOpts = [
 searchLights()._init(srchLts)
 ```
 
+### With HTML
+
+Add a `<canvas>` with the `searchlight` class for each searchlight. Any of the [`options`](#options) can be set with a `data-*` attribute:
+
+```html
+<canvas class="searchlight" data-color="tomato" data-dia="200" data-timing="300"></canvas>
+<canvas class="searchlight" data-color="gold" data-dia="120" data-leave="center"></canvas>
+
+<script src="./searchlights.js"></script>
+<script>
+    searchLights()._init()
+</script>
+```
+
+These take the place of the three defaults. Anything you leave out comes from the `options` passed to `_init()`, if there are any, and then from the defaults below. If you also pass `aSrchLtElsOpts`, you get both sets.
+
+Other elements with the class, such as an `<img>`, will follow the pointer too, but the plugin won't draw on them.
+
+### Settings
+
+| Name | Value | Default | Description |
+| --- | :---: | :---: | --- |
+| `bEnableShowHide` | `bool` | `true` | Enables fading out searchlight elements when the pointer exits the parent element. Only applies to those without a [`leave`](#when-the-pointer-leaves) setting: `true` is the same as `'fade'`, and `false` the same as `'stay'`. |
+| `bRespectReducedMotion` | `bool` | `true` | When `true`, the plugin does not run for visitors who have asked their device for [less motion](#reduced-motion). |
+| `bUseInlineStyles` | `bool` | `true` | When `false`, disables the writing of most inline styles by the plugin. Use if you want to control styles purely in your style sheets. If this flag is `false`, the only inline element styles written will be `transform` (to center the element under the pointer), `left`, `top` and `translate` (to [follow the pointer](#positioning)), an `opacity` of `0` while they fade out, and `transition-duration` and `transition-timing-function` while they drift back to a position (see [`leave`](#when-the-pointer-leaves)). |
+| `sTargetClass` | `string` | `'.searchlight'` | The class shared by every searchlight in this set, starting with a dot. It is added to those the plugin creates, and used to find those in your HTML. |
+| `sParentEl` | `string` | `'body'` | CSS selector for the DOM element to which programmatically generated searchlight elements will be appended. This element is also the target for `pointer` enter/exit events, meaning by default, the opacity of searchlights goes to `0` on exit and back to the default `opacity` when re-entering. See [`leave`](#when-the-pointer-leaves). |
+| `options` | `{object}` | `undefined` | Settings for the searchlights themselves. See [Options](#options). |
+| `m` | `{object}` | | Your own versions of the plugin's [methods](#replacing-methods). |
+| `fnPtrEnterCallbk`, `fnPtrMoveCallbk`, `fnPtrLeaveCallbk` | `function` | | Your own code, to run when the pointer does something. See [Callbacks](#callbacks). |
+
+### Options
+
+Set these in `options` to apply them to every searchlight, or in an entry of `options.aSrchLtElsOpts` to apply them to one.
+
+| Name | Value | Default | Description |
+| --- | :---: | :---: | --- |
+| `color` | `string` | `undefined` | Any CSS color. Without a valid one, searchlights are drawn in black, which can't be seen with the default `screen` blend mode. |
+| `dia` | `int` | `100` | The diameter in `px`, or the length of the longest side if it has a `shape`. |
+| `blur` | `int` | `3` | How soft the edges are, in `px`. Use `0` for hard edges. |
+| `shape` | `string` | `undefined` | SVG path data for the [shape](#shapes). It is a circle if this is not set. |
+| `classes` | `array` | `undefined` | Only in an `aSrchLtElsOpts` entry. Extra class names for that searchlight, such as `['red', 'big']`. |
+| `blend` | `string` | `'screen'` | Sets the CSS `mix-blend-mode` of searchlight elements. [Full list of blending mode keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/mix-blend-mode). |
+| `opacity` | `float` | `0.8` | Sets the inline CSS `opacity` of searchlight elements. CSS uses values between `0` and `1`. |
+| `timing` | `int` | `90` | Sets the inline CSS `transition-duration` of searchlight elements in milliseconds. When setting up custom pointers, use varying `timing` values to create different effects. |
+| `easing` | `string` | `'ease-out'` | Sets the inline CSS `transition-timing-function` of searchlight elements. [Full list of keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function). |
+| `zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
+| `leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
+| `drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
+| `aSrchLtElsOpts` | `array` | red, green and blue | Only in the top-level `options`. Creates one searchlight for each entry. An entry can hold any of these options, and anything missing is taken from the top level. |
+
+### Callbacks
+
+These run after the plugin has done its own work. Each is given the pointer event, and the `searchLights` object.
+
+```javascript
+searchLights()._init({
+    fnPtrEnterCallbk: function (e, srchLts) {
+        console.log('The lights are on', e.clientX, e.clientY)
+    },
+})
+```
+
+| Name | When it runs |
+| --- | --- |
+| `fnPtrEnterCallbk` | The pointer enters the parent element. |
+| `fnPtrMoveCallbk` | The pointer moves within it. This happens many times a second, so keep it quick. |
+| `fnPtrLeaveCallbk` | The pointer leaves, or a finger is lifted. |
+
 ## Public Methods
 
-- `searchLights()._init(oOptions)` — Initialises the plugin, builds/draws `<canvas>` searchlights, and attaches pointer listeners.
+- `searchLights()._init(oOptions)` — Initializes the plugin, builds/draws `<canvas>` searchlights, and attaches pointer listeners.
 - `searchLights()._destroy()` — Removes pointer listeners, searchlight DOM elements, the injected `<style>` tag, and the `mix-blend-mode` class, and resets runtime state.
 - `searchLights()._build(els, target)` — Adds elements back to the page after `_destroy()`. By default these are any searchlight elements that were in your HTML, returned to where they were. Provide a `target` (an element or CSS selector) to append them there instead.
+
+`_init()` calls `_destroy()` first, which clears your `options` and callbacks. Other settings, and any methods you have replaced, are kept until you change them or make a new `searchLights()` object.
 
 Each of these returns the `searchLights` object, so they can be chained. For example, to start again with the canvases from your HTML:
 
@@ -290,20 +344,43 @@ To have more than one set of searchlights on a page, give each its own `sTargetC
 
 ### Replacing methods
 
-The methods in `searchLights().m` can be replaced individually. For example, to draw squares:
+The methods in `searchLights().m` can be replaced one at a time, by passing your own in `m`. For example, this draws each searchlight as a gradient, which the [`shape`](#shapes) option can't do:
 
 ```javascript
 searchLights()._init({
     m: {
         fnDraw: function (ctx, oSettings) {
-            ctx.fillStyle = oSettings.color
-            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+            const { dia, color } = oSettings
+            const iCenter = ctx.canvas.width / 2
+            const oGradient = ctx.createRadialGradient(
+                iCenter, iCenter, 0,
+                iCenter, iCenter, dia / 2
+            )
+            oGradient.addColorStop(0, 'white')
+            oGradient.addColorStop(1, color)
+
+            ctx.fillStyle = oGradient
+            ctx.beginPath()
+            ctx.arc(iCenter, iCenter, dia / 2, 0, Math.PI * 2)
+            ctx.fill()
         },
     },
 })
 ```
 
-`oSettings` holds the settings for that element, including any custom `data-*` attributes.
+`oSettings` holds the settings for that element, including any custom `data-*` attributes. Your `fnDraw` replaces all of the plugin's drawing, so `blur` and `shape` do nothing unless you use them yourself.
+
+| Method | What it does |
+| --- | --- |
+| `fnDraw(ctx, oSettings)` | Draws one searchlight. Runs once for each. `ctx` is its 2D context, or the element itself if it isn't a canvas. |
+| `fnCreateCtx(el)` | Sizes a canvas to fit its `dia` and `blur`, and returns its 2D context. |
+| `fnCenterOnPtr(el)` | Sets the `left`, `top` and `transform` that center an element on the pointer. |
+| `fnFollowPtr(e, nlEls)` | Moves the searchlights to the pointer, and shows them. |
+| `fnSrchLtElsShow(nlEls, e, srchLts)` | Fades the searchlights in. |
+| `fnSrchLtElsHide(nlEls, e, srchLts)` | Does what each searchlight's [`leave`](#when-the-pointer-leaves) setting asks. |
+| `fnCreateSrchLtEls(aSrchLtElsOpts, sTargetClass)` | Creates a canvas for each entry, adds them to the parent element, and returns every searchlight on the page. |
+| `fnStringifyClassArray(aClasses, s)` | Turns class names into a string for the `class` attribute. |
+| `fnEventsCreate()`, `fnEventsDestroy()` | Add and remove the event listeners. Best left alone: the listeners are private, so your own versions can't add or remove them. |
 
 ### Example: spreading the searchlights out
 

@@ -30,8 +30,6 @@ describe('_init() with options.', () => {
                         blend: 'screen',
                         easing: 'ease-in',
                         timing: 200,
-                        width: '30px',
-                        height: '30px',
                     },
                     {
                         classes: ['test-a', ' red'],
