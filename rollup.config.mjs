@@ -8,10 +8,10 @@ const pkg = JSON.parse(
 const configs = {
     name: pkg.name,
     files: ['searchlights.js', 'searchlights.mjs'],
-    formats: ['iife'], //, 'es', 'amd', 'cjs'
+    formats: ['iife'], // 'es', 'amd', 'cjs'
     default: 'iife',
-    pathIn: 'src/',
-    pathOut: 'dist/',
+    pathIn: 'src',
+    pathOut: 'dist',
     minify: true,
     sourcemap: true,
 }
@@ -60,10 +60,10 @@ const createOutputs = function (filename) {
     // Create base outputs
     const outputs = createOutput(filename)
 
-    // If not minifying, return outputs
-    if (!configs.minify) return outputs
+    // If not minifying or outputting ESM .mjs, return base outputs only
+    if (!configs.minify || filename.includes('.mjs')) return outputs
 
-    // Otherwise, ceate second set of outputs
+    // Otherwise, create second set of outputs
     const outputsMin = createOutput(filename, true)
 
     // Merge and return the two arrays
@@ -73,10 +73,9 @@ const createOutputs = function (filename) {
 /**
  * Create export object
  *
- * @param {*} file
  * @return {Array} The export object
  */
-const createExport = function (file) {
+const createExport = function () {
     return configs.files.map(function (file) {
         const filename = file.replace('.js', '')
         return {

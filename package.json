@@ -1,13 +1,15 @@
 {
     "name": "searchlights.js",
     "version": "0.0.3",
-    "description": "A js plugin to turn your cursor into an array of searchlights.",
+    "description": "A JS plugin to turn your cursor into an array of searchlights.",
     "source": "src/searchlights.js",
     "main": "dist/searchlights.js",
     "scripts": {
         "build": "rollup -c",
         "help": "rollup --help",
+        "lint": "eslint .",
         "test": "vitest --coverage --pool=forks",
+        "test:run": "vitest run --coverage --pool=forks",
         "update-tests": "vitest -u --coverage --pool=forks"
     },
     "browserslist": "> 0.5%, last 2 versions, not dead",
@@ -21,7 +23,7 @@
     ],
     "author": {
         "name": "bnjmnrsh",
-        "website": "https://github.com/bnjmnrsh/searchlights"
+        "url": "https://github.com/bnjmnrsh/searchlights"
     },
     "license": "MIT",
     "bugs": {
@@ -29,19 +31,16 @@
     },
     "homepage": "https://github.com/bnjmnrsh/searchlights#readme",
     "devDependencies": {
-        "@rollup/plugin-terser": "^0.4.4",
-        "@vitest/coverage-v8": "^1.2.1",
-        "canvas": "^2.11.2",
-        "eslint": "^7.18.0",
-        "eslint-config-prettier": "^7.2.0",
-        "eslint-config-standard": "^16.0.2",
-        "eslint-plugin-import": "^2.22.1",
-        "eslint-plugin-node": "^11.1.0",
-        "eslint-plugin-promise": "^4.2.1",
-        "jsdom": "^23.2.0",
-        "prettier": "^2.2.1",
-        "rollup": "^4.9.5",
-        "rollup-plugin-banner": "^0.2.1",
-        "vitest": "^1.2.1"
+        "@eslint/js": "^10.0.1",
+        "@rollup/plugin-terser": "^1.1.0",
+        "@vitest/coverage-v8": "^5.1.2",
+        "canvas": "^3.2.5",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "globals": "^17.15.0",
+        "jsdom": "^29.0.0",
+        "prettier": "^3.10.3",
+        "rollup": "^4.71.0",
+        "vitest": "^5.1.2"
     }
 }

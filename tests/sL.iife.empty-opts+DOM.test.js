@@ -1,5 +1,5 @@
 import '../src/searchlights.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('_init() with options, no aSrchLtElsOpts', () => {
     document.body.innerHTML = `<div>
@@ -7,10 +7,10 @@ describe('_init() with options, no aSrchLtElsOpts', () => {
         <canvas class="searchlight dom-api" data-color="red" data-blend="normal" data-dia="20" data-blur="3" data-timing="900" data-food="tacos" data-z="1" hidden></canvas>
     </div>`
 
-    it('should generate a CanvasRenderingContext2D from the provided canvas element with a pre-defined srchLt object attached from data attributes', () => {
+    it('should pass fnDraw the context of the provided canvas element, with settings taken from its data attributes', () => {
         const comparison = {
-            blur: '3',
-            dia: '20',
+            blur: 3,
+            dia: 20,
             blend: 'normal',
             opacity: 0.8,
             easing: 'ease-out',
@@ -23,10 +23,12 @@ describe('_init() with options, no aSrchLtElsOpts', () => {
             z: '1',
         }
 
-        const sl = window.searchLights()._init()
-        // Create CanvasRenderingContext2D object
-        const ctx = sl.m.fnCreateCtx(sl._data._aDOMhadEls[0])
-        // console.log(ctx.srchLt)
-        expect(ctx.srchLt).toEqual(comparison)
+        const fnDraw = vi.fn()
+        window.searchLights()._init({ m: { fnDraw } })
+
+        expect(fnDraw).toHaveBeenCalledTimes(1)
+        const [ctx, oSettings] = fnDraw.mock.calls[0]
+        expect(ctx.canvas).toBe(document.querySelector('.dom-api'))
+        expect(oSettings).toEqual(comparison)
     })
 })

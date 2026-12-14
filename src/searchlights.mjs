@@ -1,10 +1,15 @@
+// Every initialised searchLights object on the page. They share one class on <body>,
+// so it can only be removed along with the last of them.
+const _oLiveInstances = new Set()
+// False if the page already had the class before we arrived
+let _bAddedBlendClass = false
+
 /**
  * The base searchLights function.
  *
- * @param {object} options - searchlight options object.
  * @returns {object} searchLights - the searchLights object.
  */
-export default function searchLights(options = {}) {
+export default function searchLights() {
     // * Default element values
     const _Defaults = {
         blur: 3,
@@ -18,35 +23,35 @@ export default function searchLights(options = {}) {
         color: undefined,
         zindex: 0,
     }
+    // Anything not set here comes from the top-level options
     _Defaults.aSrchLtElsOpts = [
         {
             classes: ['red', 'srchLts-def'],
             color: 'rgb(255,0,0)',
-            dia: _Defaults.dia,
-            blur: _Defaults.blur,
-            blend: _Defaults.blend,
-            opacity: _Defaults.opacity,
             timing: 400,
         },
         {
             classes: ['green', 'srchLts-def'],
             color: 'rgb(0,255,0)',
-            dia: _Defaults.dia,
-            blur: _Defaults.blur,
-            blend: _Defaults.blend,
-            opacity: _Defaults.opacity,
             timing: 425,
         },
         {
             classes: ['blue', 'srchLts-def'],
             color: 'rgb(0,0,255)',
-            dia: _Defaults.dia,
-            blur: _Defaults.blur,
-            blend: _Defaults.blend,
-            opacity: _Defaults.opacity,
             timing: 475,
         },
     ]
+
+    // * Private data about elements
+    // Kept in WeakMaps, rather than as properties on the elements themselves,
+    // so that we never alter objects that belong to the browser or the page.
+
+    // Where captured elements sat in the page: { nParent, nPrevious, nNext }
+    const _wmOrigins = new WeakMap()
+    // Whether elements are being shown or hidden: { bShow, iTimer }
+    const _wmVisibility = new WeakMap()
+    // The style element added by this instance
+    let _nBaseStyleEl
 
     // * Private internal helper methods
     /**
@@ -66,10 +71,10 @@ export default function searchLights(options = {}) {
     const _fnIsNodeList = (nl) => (nl ? typeof nl.item !== 'undefined' : false)
 
     /**
-     * Checks if the browser reports supporting mixBlendingMode
-     * Adds the class "mixBlendMode" to body if the browser supports it.
+     * Checks if the browser reports supporting mix-blend-mode.
+     * Adds the class "mix-blend-mode" to body if the browser supports it.
      *
-     * A JS based test is nessicary here as IE11 and doesn't support mix-blend-mode, nor does it
+     * A JS-based test is necessary here as IE11 doesn't support mix-blend-mode, nor does it
      * support @supports.
      *
      * Note Safari has partial support, and will return true, despite not supporting the following:
@@ -83,48 +88,53 @@ export default function searchLights(options = {}) {
         const bSupported =
             typeof window.getComputedStyle(document.body).mixBlendMode !==
             'undefined'
-        bSupported ? document.body.classList.add('mix-blend-mode') : ''
+        if (bSupported) {
+            if (!_oLiveInstances.size) {
+                _bAddedBlendClass =
+                    !document.body.classList.contains('mix-blend-mode')
+            }
+            _oLiveInstances.add(sL)
+            document.body.classList.add('mix-blend-mode')
+        }
         return bSupported
     }
 
     /**
-     * Builds the base syles for searchLights and prepends them to the head
-     * Use of display none helps prevent FOUC
-     * We use opacity 0, so that opacity transitions rather then just 'appearing' on the screen.
-     *
-     * @returns {node} DOM style element with content
+     * Builds the base styles for searchLights and prepends them to the head.
+     * Use of pointer-events none lets clicks, text selection and pointerleave
+     * reach the page underneath, as the searchLights always sit below the pointer.
      */
     const _fnSetBaseStyles = function () {
-        const nBaseStyleEl = document.createElement('style')
-        nBaseStyleEl.innerHTML = `
+        _nBaseStyleEl = document.createElement('style')
+        _nBaseStyleEl.innerHTML = `
 .mix-blend-mode ${sL.sTargetClass} {
     position: absolute;
+    pointer-events: none;
     will-change: transform, opacity, left, top;
 }`
-        nBaseStyleEl.setAttribute('srchlts', '')
-        document.head.insertAdjacentElement('afterbegin', nBaseStyleEl)
+        _nBaseStyleEl.setAttribute('srchlts', '')
+        document.head.insertAdjacentElement('afterbegin', _nBaseStyleEl)
     }
 
     /**
      * Set an element's opacity mode
      *
-     * @param {node} n
-     * @param {float} fOpacity
+     * @param {Element} n
+     * @param {number|string} fOpacity
      */
     const _fnSetOpacity = function (n, fOpacity = sL.settings.opacity) {
-        // test incoming values
-        if (!_fnIsDOM(n) || typeof fOpacity !== 'number') return
-        n.style.opacity = fOpacity
+        const opacity = Number(fOpacity)
+        if (!_fnIsDOM(n) || Number.isNaN(opacity)) return
+        n.style.opacity = opacity
     }
 
     /**
      * Set an element's blend mode
      *
-     * @param {node} n
+     * @param {Element} n
      * @param {string} sBlend
      */
     const _fnSetBlending = function (n, sBlend = sL.settings.blend) {
-        // test incoming values
         if (!_fnIsDOM(n) || typeof sBlend !== 'string') return
         n.style.mixBlendMode = sBlend
     }
@@ -132,39 +142,117 @@ export default function searchLights(options = {}) {
     /**
      * Set an element's easing (transitionTimingFunction)
      *
-     * @param {node} n
+     * @param {Element} n
      * @param {string} sEasing
      */
     const _fnSetEasing = function (n, sEasing = sL.settings.easing) {
-        // test incoming values
         if (!_fnIsDOM(n) || typeof sEasing !== 'string') return
         n.style.transitionTimingFunction = sEasing
     }
 
     /**
-     * Set an element's transition in milliseconds
+     * Set an element's transition duration in milliseconds
      *
-     * @todo fix incoming number/string issue
-     *
-     * @param {node} n
-     * @param {int} iTiming
+     * @param {Element} n
+     * @param {number|string} iTiming
      */
-    const _fnSetTiming = function (n, iTiming = sL.settings.transition) {
-        // if (!_fnIsDOM(n) || typeof iTiming !== 'number') return
-        n.style.transitionDuration = iTiming + 'ms'
+    const _fnSetTiming = function (n, iTiming = sL.settings.timing) {
+        const timing = Number(iTiming)
+        if (!_fnIsDOM(n) || Number.isNaN(timing)) return
+        n.style.transitionDuration = timing + 'ms'
     }
 
     /**
      * Set an element's z-index
      *
-     *
-     * @param {node} n
-     * @param {int} iZindex
+     * @param {Element} n
+     * @param {number|string} iZindex
      */
-    const _fnSetZindex = function (n, iZindex = sL.settings.zIndex) {
-        // test incoming values
-        if (!_fnIsDOM(n) || typeof iZindex !== 'number') return
-        n.style.zIndex = iZindex
+    const _fnSetZindex = function (n, iZindex = sL.settings.zindex) {
+        const zindex = Number(iZindex)
+        if (!_fnIsDOM(n) || Number.isNaN(zindex)) return
+        n.style.zIndex = zindex
+    }
+
+    /**
+     * Turn a pixel value into a positive integer
+     *
+     * @param {number|string} value
+     * @param {number} iFallback used if value is not a number
+     * @returns {number}
+     */
+    const _fnParsePx = function (value, iFallback) {
+        const i = Math.abs(parseInt(value, 10))
+        return Number.isNaN(i) ? iFallback : i
+    }
+
+    /**
+     * Get the settings for one element: its data attributes, with anything
+     * missing filled in from sL.settings. Custom data attributes are included.
+     *
+     * @param {Element} el
+     * @returns {object}
+     */
+    const _fnGetElSettings = function (el) {
+        const oSettings = { ...sL.settings, ...el.dataset }
+        delete oSettings.aSrchLtElsOpts
+        oSettings.dia = _fnParsePx(oSettings.dia, _Defaults.dia)
+        oSettings.blur = _fnParsePx(oSettings.blur, _Defaults.blur)
+        return oSettings
+    }
+
+    /**
+     * Convert the pointer's position into left and top values for an element.
+     * These are relative to its nearest positioned ancestor, or the page if there isn't one.
+     *
+     * @param {event object} e
+     * @param {Element} el
+     * @returns {object} { left, top }
+     */
+    const _fnGetPosition = function (e, el) {
+        let n = el.parentElement
+        while (n && n !== document.documentElement) {
+            const oStyle = window.getComputedStyle(n)
+            if (
+                oStyle.position !== 'static' ||
+                (oStyle.transform && oStyle.transform !== 'none')
+            ) {
+                const oRect = n.getBoundingClientRect()
+                // The rect of the page's own scroller already includes its scroll
+                const bIsPage = n === document.scrollingElement
+                return {
+                    left:
+                        e.clientX -
+                        oRect.left -
+                        n.clientLeft +
+                        (bIsPage ? 0 : n.scrollLeft),
+                    top:
+                        e.clientY -
+                        oRect.top -
+                        n.clientTop +
+                        (bIsPage ? 0 : n.scrollTop),
+                }
+            }
+            n = n.parentElement
+        }
+        return { left: e.pageX, top: e.pageY }
+    }
+
+    /**
+     * Start showing or hiding an element, calling fn once its timing has passed.
+     * Cancels a pending change the other way, and does nothing if already under way:
+     * the pointer moves far more often than the timers fire.
+     *
+     * @param {Element} el
+     * @param {boolean} bShow
+     * @param {function} fn
+     * @param {number|string} iTiming
+     */
+    const _fnSetVisibility = function (el, bShow, fn, iTiming) {
+        const oCurrent = _wmVisibility.get(el)
+        if (oCurrent?.bShow === bShow) return
+        clearTimeout(oCurrent?.iTimer)
+        _wmVisibility.set(el, { bShow, iTimer: setTimeout(fn, iTiming) })
     }
 
     /**
@@ -204,62 +292,41 @@ export default function searchLights(options = {}) {
      * @param {object} oOptions
      */
     const _fnBuildSettingsObj = function (oOptions) {
-        // copy the _Defaults obj so we dont accidently mutate it
-        let oDefaultsCopy = { ..._Defaults }
+        // Allow user to override any API method by including them with their options object.
+        // sL.m is merged separately, so that replacing one method leaves the others in place.
+        const { m: oMethods, ...oOtherOptions } = oOptions ?? {}
+        Object.assign(sL, oOtherOptions)
+        Object.assign(sL.m, oMethods)
 
-        // Allow user to override any API method by including tehm with their options object.
-        sL = Object.assign(sL, oOptions)
-
-        // do we have any current elements in the DOM?
+        // Capture any elements already in the DOM, and where they were,
+        // as el.parentNode is lost after removal from the DOM
         const nlCurrentEls = document.querySelectorAll(sL.sTargetClass)
-
-        // TODO cleanup
-        if (
-            sL._data._aDOMhadEls.length &&
-            oOptions &&
-            oOptions.aSrchLtElsOpts === 'undefined'
-        ) {
-            // delete the _Default.aSrchLtElsOpts
-            // if we've had DOM els, and we're not reciving any oOptions.aSrchLtElsOpts
-            delete oDefaultsCopy.aSrchLtElsOpts
-        } else {
-            // TODO cleanup
-            // if we found some previously
-            if (nlCurrentEls.length) {
-                // delete the _Default.aSrchLtElsOpts
-                // if we have some in the DOM already
-                delete oDefaultsCopy.aSrchLtElsOpts
-            }
-
-            if (!sL._data._aDOMhadEls.length) {
-                // We've not been here before
-                // Turn the node list into an array
-                sL._data._aDOMhadEls = [...nlCurrentEls]
-                // Add our custom parentNode prop to each el,
-                // as el.parentNode is lost after removal from DOM
-                sL._data._aDOMhadEls.forEach(function (n, i) {
-                    n.srchLtParentNode = sL._data._aDOMhadEls[i].parentNode
-                    n.srchLtPeviousElementSibling =
-                        sL._data._aDOMhadEls[i].previousElementSibling
-                })
-            }
-        }
-        // create a new settings obj by merge the incoming options with oDefaultsCopy
-        sL.settings = Object.assign({}, oDefaultsCopy, sL.options)
-
-        // If the user didn't provide options.aSrchLtElsOpts, or only partial options
-        // then we merge any missing top level options into each el as default values.
-        if (oOptions && oOptions.options.aSrchLtElsOpts !== undefined) {
-            sL.settings.aSrchLtElsOpts.forEach((srchLtEl, i) => {
-                srchLtEl = Object.assign(
-                    srchLtEl,
-                    oOptions.options.aSrchLtElsOpts[i]
-                )
-                srchLtEl = Object.assign({}, oDefaultsCopy, srchLtEl)
-                // prevent Inception moment that later creates a data-srchltels[obj] attr
-                delete srchLtEl.aSrchLtElsOpts
-                sL.settings.aSrchLtElsOpts[i] = srchLtEl
+        nlCurrentEls.forEach(function (el) {
+            if (_wmOrigins.has(el)) return
+            _wmOrigins.set(el, {
+                nParent: el.parentNode,
+                nPrevious: el.previousSibling,
+                nNext: el.nextSibling,
             })
+            sL._data._aDOMhadEls.push(el)
+        })
+
+        // create a new settings obj by merging the incoming options with _Defaults
+        const { aSrchLtElsOpts: aDefaultEls, ...oDefaults } = _Defaults
+        const { aSrchLtElsOpts: aUserEls, ...oTopLevel } = sL.options ?? {}
+        sL.settings = { ...oDefaults, ...oTopLevel }
+
+        // Elements in the DOM take the place of the default searchLights
+        const aEls = aUserEls ?? (nlCurrentEls.length ? undefined : aDefaultEls)
+
+        // The top-level settings are the defaults for each element.
+        // These are new objects: the ones in _Defaults and oOptions are left alone.
+        if (aEls) {
+            sL.settings.aSrchLtElsOpts = aEls.map((oElOpts) => ({
+                ...oDefaults,
+                ...oTopLevel,
+                ...oElOpts,
+            }))
         }
 
         // Now that we have set up Defaults, grab the parent to attach to
@@ -280,44 +347,49 @@ export default function searchLights(options = {}) {
             sL._data._nlSrchLtsEls.forEach(function (el) {
                 if (!_fnIsDOM(el)) return
 
-                // create the 2d conext
-                const oCtx = sL.m.fnCreateCtx(el, sL)
+                const oSettings = _fnGetElSettings(el)
+
+                // stay hidden until the pointer arrives
+                el.setAttribute('hidden', '')
+
+                // create the 2d context
+                const oCtx = sL.m.fnCreateCtx(el)
 
                 // Set each element's specific styles
                 sL.m.fnCenterOnPtr(el)
 
                 // if bUseInlineStyles is true assign the styles to each element
                 if (sL.bUseInlineStyles) {
-                    _fnSetBlending(el, oCtx.srchLt.blend)
-                    _fnSetOpacity(el, oCtx.srchLt.opacity)
-                    _fnSetEasing(el, oCtx.srchLt.easing)
-                    _fnSetTiming(el, oCtx.srchLt.timing)
-                    _fnSetZindex(el, oCtx.srchLt.zindex)
+                    _fnSetBlending(el, oSettings.blend)
+                    _fnSetOpacity(el, oSettings.opacity)
+                    _fnSetEasing(el, oSettings.easing)
+                    _fnSetTiming(el, oSettings.timing)
+                    _fnSetZindex(el, oSettings.zindex)
                 }
 
                 // do any rendering on the elements
-                sL.m.fnDraw(oCtx)
+                sL.m.fnDraw(oCtx, oSettings)
             })
         }
     }
 
     // * The public searchLights object
-    let sL = {}
+    const sL = {}
 
     // Default parent to attach searchLight elements to
     sL.sParentEl = 'body'
-    // Default seachLight element class
+    // Default searchLight element class
     sL.sTargetClass = '.searchlight'
-    // Prevent most inline styles on serchLight elements
+    // Prevent most inline styles on searchLight elements
     sL.bUseInlineStyles = true
     // Enables the hiding of searchLight elements when the pointer exits the parent El
     sL.bEnableShowHide = true
 
     // * searchLight Private objects
     sL._data = {}
-    // An array of captured srchLt DOM api elements if they exsist on first load
+    // An array of captured srchLt DOM API elements if they exist on first load
     sL._data._aDOMhadEls = []
-    //  A nodeList of current srchLt elemtnts
+    // A nodeList of current srchLt elements
     sL._data._nlSrchLtsEls
     // The srchLts parent node
     sL._data._nSrchLtsParent
@@ -334,57 +406,45 @@ export default function searchLights(options = {}) {
     sL.m.fnFollowPtr = function (e, nl) {
         if (!_fnIsNodeList(nl)) return
 
-        nl.forEach(function (el) {
-            el.style.left = e.pageX + 'px'
-            el.style.top = e.pageY + 'px'
+        // Measure everything before moving anything, to avoid needless reflows
+        const aPositions = [...nl].map((el) => _fnGetPosition(e, el))
+        nl.forEach(function (el, i) {
+            el.style.left = aPositions[i].left + 'px'
+            el.style.top = aPositions[i].top + 'px'
         })
         sL.m.fnSrchLtElsShow(nl, e, sL)
     }
 
     /**
-     * Takes an array of class names, and merges it with any provided string
-     * It will strip empty values and remove any stray peroids(.) from user data
+     * Takes an array of class names, and merges it with any provided string.
+     * It will strip empty values and remove any stray periods (.) from user data.
      * It returns the assembled string of classes.
      *
      * @param {array} aClasses
      * @param {string} s
      *
-     * @returns string of css classes
+     * @returns {string} string of CSS classes
      */
     sL.m.fnStringifyClassArray = function (aClasses = [], s = '') {
-        // Leave the origional array alone
+        // Leave the original array alone
         let aClassesCopy = [...aClasses]
         // merge with provided string
         aClassesCopy.push(s)
-        // Remove fasey elememts
-        aClassesCopy.filter(Boolean)
+        // Remove falsy elements
+        aClassesCopy = aClassesCopy.filter(Boolean)
         // Remove duplicates
         aClassesCopy = [...new Set(aClassesCopy)]
         // Return string, removing full stops and extra spaces
-        return aClassesCopy.join(' ').replace(/\s\s+/g, ' ').replace(/[.]/g, '')
-    }
-
-    /**
-     * A terse debouce function
-     *
-     * @param {function} fn
-     * @param {int} iDelay
-     * @returns {function}
-     */
-    sL.m._fnDbnce = (fn, iDelay = 300) => {
-        let timer
-        return (...args) => {
-            clearTimeout(timer)
-            timer = setTimeout(() => {
-                fn(...args)
-            }, iDelay)
-        }
+        return aClassesCopy
+            .join(' ')
+            .replace(/\s\s+/g, ' ')
+            .replace(/[.]/g, '')
+            .trim()
     }
 
     /**
      * Create canvas elements using provided array of aSrchLtElsOpts
      * Returns the resulting DOM NodeList of canvas elements.
-     *
      *
      * @param {array} [aSrchLtElsOpts]
      * @param {string} sTargetClass
@@ -397,24 +457,27 @@ export default function searchLights(options = {}) {
         if (aSrchLtElsOpts.length) {
             // We have element options, so create them
             const htmlTemp = document.createDocumentFragment()
-            aSrchLtElsOpts.forEach(function (aSrchLtElsOpts) {
+            aSrchLtElsOpts.forEach(function (elOpts) {
                 const nCanvas = document.createElement('canvas')
                 // Add classes
                 nCanvas.className = sL.m.fnStringifyClassArray(
-                    aSrchLtElsOpts.classes,
+                    elOpts.classes,
                     sTargetClass
                 )
 
-                // copy the current aSrchLtElsOpts into a new object
-                const aCopySrchLtEls = { ...aSrchLtElsOpts }
+                // copy the current element options into a new object
+                const aCopySrchLtEls = { ...elOpts }
 
                 // remove the classes array
                 delete aCopySrchLtEls.classes
 
-                // turn any incoming settings.aSrchLtElsOpt into data attributes
+                // turn any incoming settings.aSrchLtElsOpts into data attributes
                 // used for showHide and other flags
                 for (const property in aCopySrchLtEls) {
-                    if (aCopySrchLtEls[property]) {
+                    if (
+                        aCopySrchLtEls[property] !== undefined &&
+                        aCopySrchLtEls[property] !== null
+                    ) {
                         nCanvas.setAttribute(
                             `data-${property}`,
                             `${aCopySrchLtEls[property]}`
@@ -435,120 +498,105 @@ export default function searchLights(options = {}) {
     }
 
     /**
-     * Creates a 2D context from the provided canvas element
-     * sanitise dataset values used in drawing
+     * Sizes the provided canvas element, and creates its 2D context.
      *
-     * @param {node} canvasEl
-     * @returns {object} context object, with element data attrs attached
+     * @param {Element} canvasEl
+     * @returns {object} context object, or the element itself if it is not a canvas
      */
     sL.m.fnCreateCtx = function (canvasEl) {
-        // If its not a canvas el, return the element
+        // If it's not a canvas el, return the element
         if (canvasEl.tagName !== 'CANVAS') return canvasEl
 
-        const dia = Math.abs(parseInt(canvasEl.dataset.dia || sL.settings.dia))
-        const blur = Math.abs(
-            parseInt(canvasEl.dataset.blur || sL.settings.blur)
-        )
+        const { dia, blur } = _fnGetElSettings(canvasEl)
 
         // Set height and width of canvas element
         canvasEl.width = dia + blur * 2
         canvasEl.height = dia + blur * 2
-        canvasEl.setAttribute('hidden', '')
 
-        const ctx = canvasEl.getContext('2d')
-
-        // copy the current aSrchLtElsOpts into a new object
-        let oSlsettingsCopy = 'settings' in sL ? { ...sL.settings } : {}
-
-        // Merge the data attrs with settings into ctx object for future use
-        ctx.srchLt = { ...oSlsettingsCopy, ...canvasEl.dataset }
-
-        return ctx
+        return canvasEl.getContext('2d')
     }
 
     /**
-     * Draw elements in provided rendering context
-     * You could also use values from ctx.canvas.dataset.x,
-     * but we have them in ctx.srchLt.x, with dia and blur sanitised
-     * as well as all top level sL.settings, if they were missing off the origional element.
-     * Any custom data-attrs are included as well.
+     * Draw elements in provided rendering context.
      *
      * @param {object} ctx
+     * @param {object} oSettings the element's settings: its data attributes, including any
+     * custom ones, with missing values filled in from sL.settings. dia and blur are integers.
      */
-    sL.m.fnDraw = function (ctx) {
-        if (ctx.constructor.name !== 'CanvasRenderingContext2D') return
+    sL.m.fnDraw = function (ctx, oSettings) {
+        // Only a canvas context has a canvas property
+        if (!ctx?.canvas) return
 
-        const dia = ctx.srchLt.dia
-        const blur = parseInt(ctx.srchLt.blur)
-        ctx.fillStyle = ctx.srchLt.color
-        ctx.filter = 'blur(' + blur + 'px)'
+        const { dia, blur, color } = oSettings
+        ctx.fillStyle = color
+        // Not every browser supports filter: don't create a property that does nothing
+        if ('filter' in ctx) ctx.filter = 'blur(' + blur + 'px)'
         ctx.beginPath()
+        ctx.arc(dia / 2 + blur, dia / 2 + blur, dia / 2, 0, Math.PI * 2)
         ctx.closePath()
-        ctx.arc(
-            dia / 2 + blur,
-            dia / 2 + blur,
-            Math.abs(dia / 2),
-            0,
-            Math.PI * 2
-        )
         ctx.fill()
     }
 
     /**
      * Show the srchLt elements
      *
-     *
-     * @param {event object} e
      * @param {nodeList} nodeList
-     * @param {object} searchLight object
+     * @param {Event} e
+     * @param {object} [sLObj=sL] searchLights object
      */
-    sL.m.fnSrchLtElsShow = function (nodeList, e, sL = {}) {
+    sL.m.fnSrchLtElsShow = function (nodeList, e, sLObj = sL) {
         if (!_fnIsNodeList(nodeList)) return
         nodeList.forEach(function (el) {
+            const { opacity, timing } = _fnGetElSettings(el)
             el.removeAttribute('hidden')
-            const timing = el.dataset.timing || sL.settings.timing
-            sL.m._fnDbnce(function () {
-                el.style.opacity = el.dataset.opacity || sL.settings.opacity
-            }, timing)()
+            _fnSetVisibility(
+                el,
+                true,
+                function () {
+                    // Without inline styles, clear our 0 so the style sheet applies
+                    el.style.opacity = sLObj.bUseInlineStyles ? opacity : ''
+                },
+                timing
+            )
         })
     }
 
     /**
      * Hide the srchLt elements with a nice opacity decay based on the element's timing.
      *
-     *
-     * @param {event object} e
      * @param {nodeList} nodeList
-     * @param {object} searchLight object
+     * @param {Event} e
+     * @param {object} [sLObj=sL] searchLights object
      */
-    sL.m.fnSrchLtElsHide = function (nodeList, e, sl = {}) {
+    sL.m.fnSrchLtElsHide = function (nodeList, e, sLObj = sL) {
         if (!nodeList) return
         nodeList.forEach(function (el) {
-            if (sL.bEnableShowHide) {
+            if (sLObj.bEnableShowHide) {
                 // dial down the opacity
                 el.style.opacity = '0'
 
-                // Grab timing value of current element
-                const timing = el.dataset.timing || sL.settings.timing
-
-                // hide DOM after transistion completed
-                sL.m._fnDbnce(function () {
-                    el.setAttribute('hidden', '')
-                }, timing)()
+                // hide DOM after transition completed
+                _fnSetVisibility(
+                    el,
+                    false,
+                    function () {
+                        el.setAttribute('hidden', '')
+                    },
+                    _fnGetElSettings(el).timing
+                )
             }
         })
     }
 
     /**
      * Adjusts the style property of a srchLt element so that the cursor is centered over it by default.
-     * Uses translate3d in order to trigger hardware exceleration
+     * Uses translate3d in order to trigger hardware acceleration.
      *
-     * @param {node} n
+     * @param {Element} n
      */
     sL.m.fnCenterOnPtr = function (n) {
         if (!_fnIsDOM(n)) return
-        n.style.transform =
-            'translate3d(  ' + -n.width / 2 + 'px, ' + -n.height / 2 + 'px, 0)'
+        n.style.transform = 'translate3d(-50%, -50%, 0)'
     }
 
     /**
@@ -557,8 +605,9 @@ export default function searchLights(options = {}) {
      */
     sL.m.fnEventsCreate = function () {
         const node = sL._data._nSrchLtsParent
+        if (!node) return
         node.addEventListener('pointermove', _fnPointerFollow, false)
-        node.addEventListener('pointerEnter', _fnPointerEnter, false)
+        node.addEventListener('pointerenter', _fnPointerEnter, false)
         node.addEventListener('pointerleave', _fnPointerLeave, false)
     }
 
@@ -568,73 +617,86 @@ export default function searchLights(options = {}) {
      */
     sL.m.fnEventsDestroy = function () {
         const node = sL._data._nSrchLtsParent
-
+        if (!node) return
         node.removeEventListener('pointermove', _fnPointerFollow, false)
         node.removeEventListener('pointerenter', _fnPointerEnter, false)
         node.removeEventListener('pointerleave', _fnPointerLeave, false)
     }
 
     /**
-     * Public  callback methods
+     * Public callback methods
      */
     sL.fnPtrMoveCallbk = function () {}
     sL.fnPtrLeaveCallbk = function () {}
     sL.fnPtrEnterCallbk = function () {}
 
     /**
-     * Build DOM elements
-     * Takes an array of elements and adds them to the DOM.
-     * Defaults to any previliously captured srcLt els
-     * if a target node is provided it will append to it,
-     * otherwise it will look for our custom node attribute el.srchLtParentNode
+     * Build DOM elements.
+     * Takes an array or NodeList of elements and adds them to the DOM.
+     * Defaults to any previously captured srchLt els.
+     * If a target is provided it will append to it;
+     * otherwise captured els go back to where they were first found.
      *
-     * @param {array} [els=sL._data._aDOMhadEls]
-     * @param {string} [nTarget='']
-     * @returns
+     * @param {array|NodeList} [els=sL._data._aDOMhadEls]
+     * @param {Element|string} [target=''] element or CSS selector
+     * @returns {object} searchLights
      */
-    sL._build = function (els = sL._data._aDOMhadEls, nTarget = '') {
-        if (els && els.length) {
-            // have we been provided a target node?
-            if (_fnIsDOM(nTarget)) {
-                const htmlTemp = document.createDocumentFragment()
-                els.forEach(function (el, i) {
-                    els[i].htmlTemp.appendChild(el)
-                })
-                // this is more efficent for large numbers of elements...
-                nTarget.appendChild(htmlTemp)
-            } else {
-                // otherwise, do the els have a custom srchLtParentNode?
-                els.forEach(function (el, i) {
-                    if (_fnIsDOM(els[i].srchLtParentNode)) {
-                        els[i].srchLtParentNode.appendChild(el)
-                    }
-                })
-            }
+    sL._build = function (els = sL._data._aDOMhadEls, target = '') {
+        if (!els || !els.length) return sL
+
+        const nTarget = _fnIsDOM(target)
+            ? target
+            : target && document.querySelector(target)
+
+        if (nTarget) {
+            // this is more efficient for large numbers of elements...
+            nTarget.append(...els)
+            return sL
         }
+
+        els.forEach(function (el) {
+            const oOrigin = _wmOrigins.get(el)
+            if (!oOrigin?.nParent) return
+            const { nParent, nPrevious, nNext } = oOrigin
+
+            // Use whichever neighbour is still there
+            if (nPrevious?.parentNode === nParent) {
+                nPrevious.after(el)
+            } else if (nNext?.parentNode === nParent) {
+                nNext.before(el)
+            } else {
+                nParent.append(el)
+            }
+        })
         return sL
     }
 
     /**
-     * Public destroy method
-     * removes event listeners, srchLtEls
-     * Clears settings & options and ptrs objects
+     * Public destroy method.
+     * Removes event listeners and srchLtEls.
+     * Clears settings & options and pointer objects.
+     *
+     * @returns {object} searchLights
      */
     sL._destroy = function () {
         // Make sure we have already been initialised
+        if (!sL.settings) return sL
 
-        if (!sL.settings) return
         // Remove event listeners
         sL.m.fnEventsDestroy()
         // Remove elements we built from Options and added to DOM
         // Not ALL srchLt elements may have been on the DOM initially
         if (sL._data._nlSrchLtsEls) {
             sL._data._nlSrchLtsEls.forEach(function (el) {
+                // stop any timers still running
+                clearTimeout(_wmVisibility.get(el)?.iTimer)
+                _wmVisibility.delete(el)
                 el.setAttribute('hidden', '')
                 el.remove()
             })
         }
 
-        // Nuke run time objects: settings, nodeLists ect
+        // Nuke runtime objects: settings, nodeLists, etc.
         delete sL.options
         delete sL.settings
         delete sL._data._nlSrchLtsEls
@@ -646,9 +708,15 @@ export default function searchLights(options = {}) {
         sL.fnPtrLeaveCallbk = function () {}
         sL.fnPtrEnterCallbk = function () {}
 
-        // remove the style element
-        const styleEL = document.querySelector('style[srchlts]')
-        styleEL ? styleEL.remove() : ''
+        // remove our style element, leaving those of any other instances
+        _nBaseStyleEl?.remove()
+        _nBaseStyleEl = undefined
+
+        // remove the body class, if nobody else needs it
+        _oLiveInstances.delete(sL)
+        if (!_oLiveInstances.size && _bAddedBlendClass) {
+            document.body.classList.remove('mix-blend-mode')
+        }
 
         return sL
     }
@@ -656,20 +724,21 @@ export default function searchLights(options = {}) {
     /**
      * Public init method
      *
-     * @param {object} options
+     * @param {object} oOptions
+     * @returns {object} searchLights
      */
     sL._init = function (oOptions) {
-        // Destroy any preexsiting initialisation
+        // Destroy any preexisting initialisation
         sL._destroy()
 
-        // Bail if browser dosen't support blending modes (see notes on safari)
-        if (!_fnSupportsBlend()) return
-
-        // Add the base styles to head if bUseInlineStyles
-        if (sL.bUseInlineStyles) _fnSetBaseStyles()
+        // Bail if browser doesn't support blending modes (see notes on Safari)
+        if (!_fnSupportsBlend()) return sL
 
         // Merge Defaults and user options into new sL.settings object
         _fnBuildSettingsObj(oOptions)
+
+        // Add the base styles to head if bUseInlineStyles
+        if (sL.bUseInlineStyles) _fnSetBaseStyles()
 
         // Draw each searchlight and add it to the DOM
         _fnAssembleSrchLtEls()
