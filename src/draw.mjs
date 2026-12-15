@@ -1,9 +1,11 @@
+/** @import { ElSettings } from './types.mjs' */
+
 /**
  * Sizes the provided canvas element, and creates its 2D context.
  *
- * @param {Element} canvasEl
- * @param {object} oSettings the element's settings
- * @returns {object} context object, or the element itself if it is not a canvas
+ * @param {HTMLCanvasElement} canvasEl The element to size
+ * @param {Pick<ElSettings, 'dia'|'blur'>} oSettings the element's settings
+ * @returns {CanvasRenderingContext2D|HTMLCanvasElement|null} its context, or the element itself if it is not a canvas
  */
 export const _fnCreateCtx = function (canvasEl, { dia, blur }) {
     // If it's not a canvas el, return the element
@@ -20,8 +22,8 @@ export const _fnCreateCtx = function (canvasEl, { dia, blur }) {
 /**
  * Find the size and position of SVG path data, in its own units.
  *
- * @param {string} sPath
- * @returns {object|null} { x, y, width, height }, or null if it can't be drawn
+ * @param {string} sPath SVG path data
+ * @returns {DOMRect|null} { x, y, width, height }, or null if it can't be drawn
  */
 const _fnMeasurePath = function (sPath) {
     // Only an SVG in the page can be measured, so add one for a moment, out of sight
@@ -40,8 +42,8 @@ const _fnMeasurePath = function (sPath) {
 /**
  * Draw elements in provided rendering context.
  *
- * @param {object} ctx
- * @param {object} oSettings the element's settings: its data attributes, including any
+ * @param {CanvasRenderingContext2D} ctx the canvas's 2D context, or an element that isn't a canvas, which is left alone
+ * @param {ElSettings} oSettings the element's settings: its data attributes, including any
  * custom ones, with missing values filled in from sL.settings. dia and blur are integers.
  */
 export const _fnDraw = function (ctx, oSettings) {
@@ -55,7 +57,7 @@ export const _fnDraw = function (ctx, oSettings) {
     const iCenter = ctx.canvas.width / 2
 
     // Reading fillStyle back gives us black if color is missing or invalid
-    ctx.fillStyle = color
+    ctx.fillStyle = /** @type {string} */ (color)
     ctx.shadowColor = ctx.fillStyle
     // The shadow of a see-through shape would be fainter than its color
     ctx.fillStyle = '#000'

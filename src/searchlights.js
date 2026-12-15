@@ -1,7 +1,4 @@
 import searchLights from './searchlights.mjs'
-/**
- * searchlights.js
- *
- * @returns {object} searchLights
- */
-window.searchLights = () => searchLights()
+
+// For use in a <script>, so that pages can call searchLights()
+Object.assign(window, { searchLights: () => searchLights() })

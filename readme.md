@@ -32,7 +32,7 @@ body {
 }
 ```
 
-The built files are not kept in the repository. To make them, clone it and run `npm ci && npm run build`. This creates `dist/searchlights.js`, a minified `dist/searchlights.min.js`, and `dist/searchlights.mjs` for use with `import`.
+The built files are not kept in the repository. To make them, clone it and run `npm ci && npm run build`. This creates `dist/searchlights.js`, a minified `dist/searchlights.min.js`, and `dist/searchlights.mjs` for use with `import`. It also creates TypeScript types for that last one, in `dist/searchlights.d.mts` and `dist/types.d.mts`. If you copy it into your project, copy those too.
 
 ## Accessibility
 

@@ -1,0 +1,4 @@
+# Built, or laid out by hand
+dist
+coverage
+*.md

@@ -14,15 +14,16 @@ import {
     _fnSetZindex,
     _fnSupportsBlend,
 } from './styles.mjs'
+/** @import { InitOptions, LightEntry, LightList, Point, PrivateData, SearchLights } from './types.mjs' */
 
 /**
  * The base searchLights function.
  *
- * @returns {object} searchLights - the searchLights object.
+ * @returns {SearchLights} the searchLights object.
  */
 export default function searchLights() {
     // * The public searchLights object
-    const sL = { ..._DefaultSettings }
+    const sL = /** @type {SearchLights} */ ({ ..._DefaultSettings })
     const _Defaults = _fnGetDefaults()
 
     const {
@@ -48,17 +49,41 @@ export default function searchLights() {
     // Kept in WeakMaps, rather than as properties on the elements themselves,
     // so that we never alter objects that belong to the browser or the page.
 
-    // Where captured elements sat in the page: { nParent, nPrevious, nNext }
+    /**
+     * Where captured elements sat in the page
+     *
+     * @type {WeakMap<HTMLElement, { nParent: ParentNode|null, nPrevious: ChildNode|null, nNext: ChildNode|null }>}
+     */
     const _wmOrigins = new WeakMap()
-    // Whether elements are being shown or hidden: { bShow, iTimer }
+    /**
+     * Whether elements are being shown or hidden
+     *
+     * @type {WeakMap<HTMLElement, { bShow: boolean, iTimer: ReturnType<typeof setTimeout> }>}
+     */
     const _wmVisibility = new WeakMap()
-    // Captured elements that _destroy() has taken off the page
+    /**
+     * Captured elements that _destroy() has taken off the page
+     *
+     * @type {HTMLElement[]}
+     */
     let _aRemovedEls = []
-    // The style element added by this instance
+    /**
+     * The style element added by this instance
+     *
+     * @type {Element|undefined}
+     */
     let _nBaseStyleEl
-    // Watches the size of the parent
+    /**
+     * Watches the size of the parent
+     *
+     * @type {ResizeObserver|undefined}
+     */
     let _oResizeObserver
-    // The options last passed to _init(), in case we need to start again
+    /**
+     * The options last passed to _init(), in case we need to start again
+     *
+     * @type {InitOptions|undefined}
+     */
     let _oLastOptions
     // Has the visitor asked their device for less motion?
     const _oReducedMotion = window.matchMedia?.(
@@ -69,7 +94,7 @@ export default function searchLights() {
     /**
      * Should we leave the page alone, as the visitor has asked for less motion?
      *
-     * @returns {boolean}
+     * @returns {boolean} Whether we should
      */
     const _fnIsMotionReduced = () =>
         sL.bRespectReducedMotion && Boolean(_oReducedMotion?.matches)
@@ -94,23 +119,26 @@ export default function searchLights() {
      * Cancels a pending change the other way, and does nothing if already under way:
      * the pointer moves far more often than the timers fire.
      *
-     * @param {Element} el
-     * @param {boolean} bShow
-     * @param {function} fn
-     * @param {number|string} iTiming
+     * @param {HTMLElement} el The element
+     * @param {boolean} bShow Show it, or hide it
+     * @param {() => void} fn Called once the time has passed
+     * @param {number|string} iTiming Milliseconds to wait
      */
     const _fnSetVisibility = function (el, bShow, fn, iTiming) {
         const oCurrent = _wmVisibility.get(el)
         if (oCurrent?.bShow === bShow) return
         clearTimeout(oCurrent?.iTimer)
-        _wmVisibility.set(el, { bShow, iTimer: setTimeout(fn, iTiming) })
+        _wmVisibility.set(el, {
+            bShow,
+            iTimer: setTimeout(fn, Number(iTiming)),
+        })
     }
 
     /**
      * Show an element, fading it in if it was hidden.
      *
-     * @param {Element} el
-     * @param {object} sLObj searchLights object
+     * @param {HTMLElement} el The element
+     * @param {SearchLights} sLObj searchLights object
      */
     const _fnShowEl = function (el, sLObj) {
         // This runs for every move of the pointer, so stop early if there is nothing to do
@@ -122,7 +150,9 @@ export default function searchLights() {
             true,
             function () {
                 // Without inline styles, clear our 0 so the style sheet applies
-                el.style.opacity = sLObj.bUseInlineStyles ? opacity : ''
+                el.style.opacity = /** @type {string} */ (
+                    sLObj.bUseInlineStyles ? opacity : ''
+                )
             },
             timing
         )
@@ -131,7 +161,7 @@ export default function searchLights() {
     /**
      * PointerFollow Event Listener callback
      *
-     * @param {event object} e
+     * @param {PointerEvent} e The pointer event
      */
     const _fnPointerFollow = function (e) {
         _fnWake()
@@ -142,7 +172,7 @@ export default function searchLights() {
     /**
      * PointerEnter Event Listener callback
      *
-     * @param {event object} e
+     * @param {PointerEvent} e The pointer event
      */
     const _fnPointerEnter = function (e) {
         _fnWake()
@@ -155,7 +185,7 @@ export default function searchLights() {
     /**
      *   PointerLeave Event Listener callback
      *
-     * @param {event object} e
+     * @param {PointerEvent} e The pointer event
      */
     const _fnPointerLeave = function (e) {
         _fnLeave(e)
@@ -166,7 +196,7 @@ export default function searchLights() {
      * Create the sL.options object
      * by combining any provided user options with the _Defaults object.
      *
-     * @param {object} oOptions
+     * @param {InitOptions} [oOptions] The options passed to _init()
      */
     const _fnBuildSettingsObj = function (oOptions) {
         // Allow user to override any API method by including them with their options object.
@@ -177,7 +207,9 @@ export default function searchLights() {
 
         // Capture any elements already in the DOM, and where they were,
         // as el.parentNode is lost after removal from the DOM
-        const nlCurrentEls = document.querySelectorAll(sL.sTargetClass)
+        const nlCurrentEls = /** @type {LightList} */ (
+            document.querySelectorAll(sL.sTargetClass)
+        )
         nlCurrentEls.forEach(function (el) {
             if (_wmOrigins.has(el)) return
             _wmOrigins.set(el, {
@@ -208,7 +240,9 @@ export default function searchLights() {
         }
 
         // Now that we have set up Defaults, grab the parent to attach to
-        sL._data._nSrchLtsParent = document.querySelector(sL.sParentEl)
+        sL._data._nSrchLtsParent = /** @type {HTMLElement} */ (
+            document.querySelector(sL.sParentEl)
+        )
     }
 
     /**
@@ -216,7 +250,7 @@ export default function searchLights() {
      */
     const _fnAssembleSrchLtEls = function () {
         sL._data._nlSrchLtsEls = sL.m.fnCreateSrchLtEls(
-            sL.settings.aSrchLtElsOpts,
+            sL.settings?.aSrchLtElsOpts,
             sL.sTargetClass
         )
 
@@ -252,7 +286,7 @@ export default function searchLights() {
     }
 
     // * searchLight Private objects
-    sL._data = {}
+    sL._data = /** @type {PrivateData} */ ({})
     // An array of captured srchLt DOM API elements if they exist on first load
     sL._data._aDOMhadEls = []
     // A nodeList of current srchLt elements
@@ -261,15 +295,15 @@ export default function searchLights() {
     sL._data._nSrchLtsParent
 
     // * searchLights Public API methods
-    sL.m = {}
+    sL.m = /** @type {SearchLights['m']} */ ({})
 
     /**
      * Follow the pointer.
      * Moving elements with translate, rather than left and top,
      * means the browser doesn't have to redo the page's layout for every frame.
      *
-     * @param {event object} e
-     * @param {nodeList} nl
+     * @param {PointerEvent} e The pointer event
+     * @param {LightList} nl The elements
      */
     sL.m.fnFollowPtr = function (e, nl) {
         if (!_fnIsNodeList(nl)) return
@@ -277,7 +311,9 @@ export default function searchLights() {
         // Measure everything before moving anything, to avoid needless reflows
         const mOrigins = _fnGetOrigins([...nl])
         nl.forEach(function (el) {
-            const { x, y } = mOrigins.get(el.parentElement)
+            const { x, y } = /** @type {Point} */ (
+                mOrigins.get(el.parentElement)
+            )
             el.style.translate = `${e.clientX - x}px ${e.clientY - y}px`
         })
         sL.m.fnSrchLtElsShow(nl, e, sL)
@@ -288,8 +324,8 @@ export default function searchLights() {
      * It will strip empty values and remove any stray periods (.) from user data.
      * It returns the assembled string of classes.
      *
-     * @param {array} aClasses
-     * @param {string} s
+     * @param {string[]} [aClasses=[]] Class names
+     * @param {string} [s=''] Any more class names
      *
      * @returns {string} string of CSS classes
      */
@@ -314,9 +350,9 @@ export default function searchLights() {
      * Create canvas elements using provided array of aSrchLtElsOpts
      * Returns the resulting DOM NodeList of canvas elements.
      *
-     * @param {array} [aSrchLtElsOpts]
-     * @param {string} sTargetClass
-     * @returns {nodeList}
+     * @param {LightEntry[]} [aSrchLtElsOpts=[]] The options for each element
+     * @param {string} [sTargetClass=sL.sTargetClass] The class shared by every element
+     * @returns {LightList} Every element with that class
      */
     sL.m.fnCreateSrchLtEls = function (
         aSrchLtElsOpts = [],
@@ -351,20 +387,25 @@ export default function searchLights() {
                 : ''
         }
         // refresh the nodeList of searchlight elements now in the DOM
-        const nlAllSrcLtsEls = document.querySelectorAll(sTargetClass)
-        return nlAllSrcLtsEls ? nlAllSrcLtsEls : -1
+        return document.querySelectorAll(sTargetClass)
     }
 
-    sL.m.fnCreateCtx = (el) => _fnCreateCtx(el, _fnGetElSettings(el))
+    sL.m.fnCreateCtx = (el) =>
+        /** @type {CanvasRenderingContext2D} */ (
+            _fnCreateCtx(
+                /** @type {HTMLCanvasElement} */ (el),
+                _fnGetElSettings(el)
+            )
+        )
 
     sL.m.fnDraw = _fnDraw
 
     /**
      * Show the srchLt elements
      *
-     * @param {nodeList} nodeList
-     * @param {Event} e
-     * @param {object} [sLObj=sL] searchLights object
+     * @param {LightList} nodeList The elements
+     * @param {Event} [e] The event that showed them
+     * @param {SearchLights} [sLObj=sL] searchLights object
      */
     sL.m.fnSrchLtElsShow = function (nodeList, e, sLObj = sL) {
         if (!_fnIsNodeList(nodeList)) return
@@ -376,8 +417,7 @@ export default function searchLights() {
      * send it back to a position, leave it where it is, or
      * hide it with a nice opacity decay based on the element's timing.
      *
-     * @param {nodeList} nodeList
-     * @param {Event} e
+     * @param {LightList} nodeList The elements
      */
     sL.m.fnSrchLtElsHide = function (nodeList) {
         if (!nodeList) return
@@ -405,7 +445,7 @@ export default function searchLights() {
      * Adjusts the style property of a srchLt element so that the cursor is centered over it by default.
      * Elements start at the top left of their positioned ancestor, and are moved from there.
      *
-     * @param {Element} n
+     * @param {HTMLElement} n The element
      */
     sL.m.fnCenterOnPtr = function (n) {
         if (!_fnIsDOM(n)) return
@@ -464,9 +504,9 @@ export default function searchLights() {
      * If a target is provided it will append to it;
      * otherwise captured els go back to where they were first found.
      *
-     * @param {array|NodeList} [els=sL._data._aDOMhadEls]
-     * @param {Element|string} [target=''] element or CSS selector
-     * @returns {object} searchLights
+     * @param {HTMLElement[]|LightList} [els=sL._data._aDOMhadEls] The elements
+     * @param {HTMLElement|string} [target=''] element or CSS selector
+     * @returns {SearchLights} searchLights
      */
     sL._build = function (els = sL._data._aDOMhadEls, target = '') {
         if (!els || !els.length) return sL
@@ -503,7 +543,7 @@ export default function searchLights() {
      * Removes event listeners and srchLtEls.
      * Clears settings & options and pointer objects.
      *
-     * @returns {object} searchLights
+     * @returns {SearchLights} searchLights
      */
     sL._destroy = function () {
         _oReducedMotion?.removeEventListener('change', _fnMotionChange)
@@ -534,8 +574,8 @@ export default function searchLights() {
         // Nuke runtime objects: settings, nodeLists, etc.
         delete sL.options
         delete sL.settings
-        delete sL._data._nlSrchLtsEls
-        delete sL._data._nSrchLtsParent
+        delete (/** @type {Partial<PrivateData>} */ (sL._data)._nlSrchLtsEls)
+        delete (/** @type {Partial<PrivateData>} */ (sL._data)._nSrchLtsParent)
         // * sL._data._aDOMhadEls is not destroyed so that we have the option to _build() them in future.
 
         // reset callbacks
@@ -556,8 +596,8 @@ export default function searchLights() {
     /**
      * Public init method
      *
-     * @param {object} oOptions
-     * @returns {object} searchLights
+     * @param {InitOptions} [oOptions] Settings, options, callbacks and methods
+     * @returns {SearchLights} searchLights
      */
     sL._init = function (oOptions) {
         // Destroy any preexisting initialisation

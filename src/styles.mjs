@@ -1,7 +1,12 @@
 import { _fnIsDOM } from './dom.mjs'
+/** @import { SearchLights } from './types.mjs' */
 
-// Every initialised searchLights object on the page. They share one class on <body>,
-// so it can only be removed along with the last of them.
+/**
+ * Every initialised searchLights object on the page. They share one class on <body>,
+ * so it can only be removed along with the last of them.
+ *
+ * @type {Set<SearchLights>}
+ */
 const _oLiveInstances = new Set()
 // False if the page already had the class before we arrived
 let _bAddedBlendClass = false
@@ -12,8 +17,8 @@ let _bAddedBlendClass = false
  *
  * https://caniuse.com/css-mixblendmode
  *
- * @param {object} sL searchLights object
- * @returns {boolean}
+ * @param {SearchLights} sL searchLights object
+ * @returns {boolean} Whether it does
  */
 export const _fnSupportsBlend = function (sL) {
     const bSupported =
@@ -33,7 +38,7 @@ export const _fnSupportsBlend = function (sL) {
 /**
  * Remove the class from body, if nobody else needs it.
  *
- * @param {object} sL searchLights object
+ * @param {SearchLights} sL searchLights object
  */
 export const _fnReleaseBlend = function (sL) {
     _oLiveInstances.delete(sL)
@@ -47,7 +52,7 @@ export const _fnReleaseBlend = function (sL) {
  * Use of pointer-events none lets clicks, text selection and pointerleave
  * reach the page underneath, as the searchLights always sit below the pointer.
  *
- * @param {string} sTargetClass
+ * @param {string} sTargetClass The class shared by the searchLights
  * @returns {Element} the style element
  */
 export const _fnSetBaseStyles = function (sTargetClass) {
@@ -66,20 +71,20 @@ export const _fnSetBaseStyles = function (sTargetClass) {
 /**
  * Set an element's opacity mode
  *
- * @param {Element} n
- * @param {number|string} fOpacity
+ * @param {HTMLElement} n The element
+ * @param {number|string} fOpacity From 0 to 1
  */
 export const _fnSetOpacity = function (n, fOpacity) {
     const opacity = Number(fOpacity)
     if (!_fnIsDOM(n) || Number.isNaN(opacity)) return
-    n.style.opacity = opacity
+    n.style.opacity = `${opacity}`
 }
 
 /**
  * Set an element's blend mode
  *
- * @param {Element} n
- * @param {string} sBlend
+ * @param {HTMLElement} n The element
+ * @param {string} sBlend CSS mix-blend-mode
  */
 export const _fnSetBlending = function (n, sBlend) {
     if (!_fnIsDOM(n) || typeof sBlend !== 'string') return
@@ -89,8 +94,8 @@ export const _fnSetBlending = function (n, sBlend) {
 /**
  * Set an element's easing (transitionTimingFunction)
  *
- * @param {Element} n
- * @param {string} sEasing
+ * @param {HTMLElement} n The element
+ * @param {string} sEasing CSS transition-timing-function
  */
 export const _fnSetEasing = function (n, sEasing) {
     if (!_fnIsDOM(n) || typeof sEasing !== 'string') return
@@ -100,8 +105,8 @@ export const _fnSetEasing = function (n, sEasing) {
 /**
  * Set an element's transition duration in milliseconds
  *
- * @param {Element} n
- * @param {number|string} iTiming
+ * @param {HTMLElement} n The element
+ * @param {number|string} iTiming Milliseconds
  */
 export const _fnSetTiming = function (n, iTiming) {
     const timing = Number(iTiming)
@@ -112,11 +117,11 @@ export const _fnSetTiming = function (n, iTiming) {
 /**
  * Set an element's z-index
  *
- * @param {Element} n
- * @param {number|string} iZindex
+ * @param {HTMLElement} n The element
+ * @param {number|string} iZindex CSS z-index
  */
 export const _fnSetZindex = function (n, iZindex) {
     const zindex = Number(iZindex)
     if (!_fnIsDOM(n) || Number.isNaN(zindex)) return
-    n.style.zIndex = zindex
+    n.style.zIndex = `${zindex}`
 }

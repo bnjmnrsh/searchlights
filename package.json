@@ -1,13 +1,13 @@
 {
     "name": "searchlights.js",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "A JS plugin to turn your cursor into an array of searchlights.",
     "source": "src/searchlights.js",
     "main": "dist/searchlights.js",
     "scripts": {
-        "build": "rolldown -c",
+        "build": "rolldown -c && tsc -p tsconfig.build.json",
         "help": "rolldown --help",
-        "lint": "eslint .",
+        "lint": "prettier --check . && eslint . && tsc",
         "test": "vitest --coverage --pool=forks",
         "test:run": "vitest run --coverage --pool=forks",
         "update-tests": "vitest -u --coverage --pool=forks"
@@ -36,10 +36,12 @@
         "canvas": "^3.2.5",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-jsdoc": "^65.8.3",
         "globals": "^17.15.0",
         "jsdom": "^29.0.0",
         "prettier": "^3.10.3",
         "rolldown": "^1.4.0",
+        "typescript": "^6.0.3",
         "vitest": "^5.1.2"
     }
 }

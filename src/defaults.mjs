@@ -1,8 +1,10 @@
+/** @import { KnownLightOptions, LightEntry, SetSettings } from './types.mjs' */
+
 /**
  * Default options for each searchLight.
  * These are new every time, so that no two sets of searchLights share them.
  *
- * @returns {object}
+ * @returns {KnownLightOptions & { blur: number, dia: number, drift: number, aSrchLtElsOpts: LightEntry[] }} The defaults
  */
 export const _fnGetDefaults = () => ({
     blur: 3,
@@ -40,7 +42,11 @@ export const _fnGetDefaults = () => ({
     ],
 })
 
-// Default settings for each set of searchLights
+/**
+ * Default settings for each set of searchLights
+ *
+ * @type {SetSettings}
+ */
 export const _DefaultSettings = {
     // Default parent to attach searchLight elements to
     sParentEl: 'body',
@@ -55,8 +61,12 @@ export const _DefaultSettings = {
     bRespectReducedMotion: true,
 }
 
-// The settings that can be given on a wrapper in the HTML, and their names there.
-// For example, sParentEl is data-sl-parent.
+/**
+ * The settings that can be given on a wrapper in the HTML, and their names there.
+ * For example, sParentEl is data-sl-parent.
+ *
+ * @type {Record<string, keyof SetSettings>}
+ */
 export const _WrapperSettings = {
     parent: 'sParentEl',
     targetClass: 'sTargetClass',
