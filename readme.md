@@ -32,7 +32,7 @@ body {
 }
 ```
 
-The built files are not kept in the repository. To make them, clone it and run `npm ci && npm run build`. This creates `dist/searchlights.js`, a minified `dist/searchlights.min.js`, and `dist/searchlights.mjs` for use with `import`. It also creates TypeScript types for that last one, in `dist/searchlights.d.mts` and `dist/types.d.mts`. If you copy it into your project, copy those too.
+The built files are not kept in the repository. To make them, clone it and run `npm ci && npm run build`. This creates `dist/searchlights.js`, a minified `dist/searchlights.min.js`, and `dist/searchlights.mjs` for use with `import`. It also creates TypeScript types for that last one, in `dist/searchlights.d.mts` and `dist/types.d.mts`. If you copy it into your project, copy those too. See [Types](#types).
 
 ## Accessibility
 
@@ -522,3 +522,46 @@ searchLights()._init({
 | `fnCreateSrchLtEls(aSrchLtElsOpts, sTargetClass)` | Creates a canvas for each entry, adds them to the parent element, and returns every searchlight on the page. |
 | `fnStringifyClassArray(aClasses, s)` | Turns class names into a string for the `class` attribute. |
 | `fnEventsCreate()`, `fnEventsDestroy()` | Add and remove the event listeners. Best left alone: the listeners are private, so your own versions can't add or remove them. |
+
+## Types
+
+`searchlights.js` is written in JavaScript, and the [build](#basic-use) makes types for TypeScript. Editors such as VS Code also use them to suggest options in plain JavaScript. They work with `dist/searchlights.mjs`, as long as the two type files are in the same folder.
+
+```typescript
+import searchLights from './searchlights.mjs'
+import type { InitOptions } from './types.mjs'
+
+const options: InitOptions = {
+    sParentEl: 'main',
+    options: { dia: 200, leave: 'center' },
+    fnPtrEnterCallbk: function (e, srchLts) {
+        console.log(e.clientX, srchLts.sParentEl)
+    },
+}
+searchLights()._init(options)
+```
+
+To have mistakes reported in a JavaScript file too, add `// @ts-check` at the top. You can then use the types in comments:
+
+```javascript
+// @ts-check
+import searchLights from './searchlights.mjs'
+
+/** @type {import('./types.mjs').InitOptions} */
+const options = { sParentEl: 'main' }
+searchLights()._init(options)
+```
+
+A misspelled [setting](#settings) is reported, but a misspelled [option](#options) is not, as you can add options of your own. Options with the wrong kind of value are reported.
+
+These are the most useful types:
+
+| Type | What it describes |
+| --- | --- |
+| `InitOptions` | Everything you can pass to `_init()` |
+| `Options` | The `options` in it, including `aSrchLtElsOpts` |
+| `LightEntry` | One entry of `aSrchLtElsOpts` |
+| `PointerCallback` | A [callback](#callbacks) |
+| `Methods` | The [methods](#replacing-methods) you can replace in `m` |
+| `ElSettings` | The `oSettings` passed to `fnDraw` |
+| `SearchLights` | The object that `searchLights()` returns |
