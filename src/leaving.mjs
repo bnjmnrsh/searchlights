@@ -5,33 +5,43 @@ import {
     _fnMeasurePosition,
 } from './geometry.mjs'
 import { _fnSetEasing, _fnSetTiming } from './styles.mjs'
+/** @import { ElSettings, LightList, Point, SearchLights } from './types.mjs' */
 
+// eslint-disable-next-line jsdoc/require-returns -- TypeScript works it out
 /**
  * Looks after what one set of searchLights does when the pointer leaves.
  *
- * @param {object} sL searchLights object
- * @param {function} _fnGetElSettings
- * @returns {object} functions
+ * @param {SearchLights} sL searchLights object
+ * @param {(el: HTMLElement) => ElSettings} _fnGetElSettings Gets the settings for one element
  */
 export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
     // Is the pointer somewhere other than over the parent?
     let _bAway = true
-    // Waiting to act on a finger being lifted
+    /**
+     * Waiting to act on a finger being lifted
+     *
+     * @type {ReturnType<typeof setTimeout>|undefined}
+     */
     let _iLeaveTimer
-    // Positions we have already measured, until something changes size
+    /**
+     * Positions we have already measured, until something changes size
+     *
+     * @type {Map<string, Point>}
+     */
     const _mPositions = new Map()
 
     /**
      * Turn a CSS position into pixels, if we haven't already.
      *
-     * @param {string} sPosition
+     * @param {string} sPosition The position
      * @param {number} fWidth of the area it is in
-     * @param {number} fHeight
-     * @returns {object} { x, y } from the top left of that area
+     * @param {number} fHeight of the area it is in
+     * @returns {Point} its distance from the top left of that area
      */
     const _fnFindPosition = function (sPosition, fWidth, fHeight) {
         const sKey = [sPosition, fWidth, fHeight].join()
-        if (_mPositions.has(sKey)) return _mPositions.get(sKey)
+        const oKnown = _mPositions.get(sKey)
+        if (oKnown) return oKnown
 
         const oPosition = _fnMeasurePosition(
             sL._data._nSrchLtsParent,
@@ -46,15 +56,15 @@ export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
     /**
      * Does an element return to a position when the pointer leaves?
      *
-     * @param {Element} el
-     * @returns {boolean}
+     * @param {HTMLElement} el The element
+     * @returns {boolean} Whether it does
      */
     const _fnHasHome = (el) => _fnIsPosition(_fnGetElSettings(el).leave)
 
     /**
      * Send elements to the position they return to, if they have one.
      *
-     * @param {nodeList} nl
+     * @param {LightList} nl The elements
      * @param {boolean} [bAtOnce=false] go straight there, rather than drifting
      */
     const _fnSendHome = function (nl, bAtOnce = false) {
@@ -70,7 +80,9 @@ export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
         aEls.forEach(function (el) {
             const { leave, drift } = _fnGetElSettings(el)
             const oHome = _fnFindPosition(leave, right - left, bottom - top)
-            const oOrigin = mOrigins.get(el.parentElement)
+            const oOrigin = /** @type {Point} */ (
+                mOrigins.get(el.parentElement)
+            )
             const x = left + oHome.x - oOrigin.x
             const y = top + oHome.y - oOrigin.y
             const sTranslate = `${x}px ${y}px`
@@ -137,7 +149,7 @@ export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
     /**
      * The pointer has left, so do what each element's leave setting asks.
      *
-     * @param {event object} e
+     * @param {PointerEvent} e The pointer event
      */
     const _fnLeave = function (e) {
         const fnLeave = function () {

@@ -1,8 +1,10 @@
+/** @import { Point, Sides } from './types.mjs' */
+
 /**
  * Is this a position, in any form that CSS understands?
  *
- * @param {string} sPosition
- * @returns {boolean}
+ * @param {unknown} sPosition The value to test
+ * @returns {sPosition is string} Whether it is a position
  */
 export const _fnIsPosition = (sPosition) =>
     typeof sPosition === 'string' &&
@@ -13,11 +15,11 @@ export const _fnIsPosition = (sPosition) =>
  * Turn a CSS position into pixels, by asking the browser to do it.
  * This way it can use any unit, calc(), and distances from any side.
  *
- * @param {Element} nParent
+ * @param {Element} nParent The element it is in
  * @param {string} sPosition such as 'center', '25% 75%' or 'right 2em bottom 20%'
  * @param {number} fWidth of the area it is in
- * @param {number} fHeight
- * @returns {object} { x, y } from the top left of that area
+ * @param {number} fHeight of the area it is in
+ * @returns {Point} its distance from the top left of that area
  */
 export const _fnMeasurePosition = function (
     nParent,
@@ -49,12 +51,13 @@ export const _fnMeasurePosition = function (
  * Find the part of the parent that can be seen, as it may be larger than the window,
  * or inside something that scrolls.
  *
- * @param {Element} nParent
- * @returns {object} { left, top, right, bottom } in window coordinates
+ * @param {Element} nParent The parent
+ * @returns {Sides} the sides of that part
  */
 export const _fnGetVisibleParent = function (nParent) {
     const oWhole = nParent.getBoundingClientRect()
     let { left, top, right, bottom } = oWhole
+    /** @param {Sides} oRect The area to clip to */
     const fnClip = function (oRect) {
         left = Math.max(left, oRect.left)
         top = Math.max(top, oRect.top)
@@ -85,8 +88,8 @@ export const _fnGetVisibleParent = function (nParent) {
  * Find where elements are positioned from, in window coordinates.
  * This is the corner of their nearest positioned ancestor, or the page if there isn't one.
  *
- * @param {Element} nParent
- * @returns {object} { x, y }
+ * @param {Element|null} nParent The elements' parent
+ * @returns {Point} that corner
  */
 const _fnGetOrigin = function (nParent) {
     let n = nParent
@@ -112,8 +115,8 @@ const _fnGetOrigin = function (nParent) {
 /**
  * Elements with the same parent share an origin, so only work each one out once.
  *
- * @param {Element[]} aEls
- * @returns {Map} origins, by parent element
+ * @param {Element[]} aEls The elements
+ * @returns {Map<Element|null, Point>} origins, by parent element
  */
 export const _fnGetOrigins = function (aEls) {
     const mOrigins = new Map()
