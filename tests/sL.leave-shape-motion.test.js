@@ -138,6 +138,25 @@ describe('when the pointer leaves', () => {
         ]).toEqual(['5px 6px', '400ms', 'linear'])
     })
 
+    it.each([
+        ['cubic-bezier(0.34, 1.56, 0.64, 1)'],
+        ['linear(0, 0.25 18%, 1 36%, 0.75 55%, 1)'],
+        ['steps(5)'],
+        ['banana', 'ease-out'],
+        ['', 'ease-out'],
+    ])('uses the easing "%s"', (easing, sExpected = easing) => {
+        create()._init(one({ easing }))
+        const { style } = getOne()
+        expect(style.transitionTimingFunction).toBe(sExpected)
+        aInstances.pop()._destroy()
+
+        // and again, after drifting
+        leaveFrom({ easing, leave: 'center' })
+        expect(getOne().style.transitionTimingFunction).toBe('ease-in-out')
+        fire('pointermove', { clientX: 5, clientY: 6 })
+        expect(getOne().style.transitionTimingFunction).toBe(sExpected)
+    })
+
     it('leaves timing to the style sheet when bUseInlineStyles is false', () => {
         leaveFrom({ leave: 'center' }, { bUseInlineStyles: false })
         fire('pointermove')

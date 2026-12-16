@@ -25,7 +25,7 @@
  * @property {string} [blend='screen'] CSS mix-blend-mode
  * @property {number|string} [opacity=0.8] CSS opacity
  * @property {number|string} [timing=90] CSS transition-duration, in milliseconds
- * @property {string} [easing='ease-out'] CSS transition-timing-function
+ * @property {string} [easing='ease-out'] Any CSS easing function
  * @property {number|string} [zindex=0] CSS z-index
  * @property {string} [leave] 'fade', 'stay' or a CSS position
  * @property {number|string} [drift=2500] How long it takes to drift back to the leave position, in milliseconds
@@ -60,7 +60,7 @@
  * @property {string} blend CSS mix-blend-mode
  * @property {number|string} opacity CSS opacity
  * @property {number|string} timing CSS transition-duration, in milliseconds
- * @property {string} easing CSS transition-timing-function
+ * @property {string} easing Any CSS easing function
  * @property {number|string} zindex CSS z-index
  * @property {string} leave 'fade', 'stay' or a CSS position
  * @property {number} drift How long it takes to drift back to the leave position, in milliseconds
