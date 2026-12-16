@@ -29,6 +29,7 @@
  * @property {number|string} [zindex=0] CSS z-index
  * @property {string} [leave] 'fade', 'stay' or a CSS position
  * @property {number|string} [drift=2500] How long it takes to drift back to the leave position, in milliseconds
+ * @property {string} [driftEasing='ease-in-out'] Any CSS easing function, for drifting back to the leave position
  */
 
 /**
@@ -64,6 +65,7 @@
  * @property {number|string} zindex CSS z-index
  * @property {string} leave 'fade', 'stay' or a CSS position
  * @property {number} drift How long it takes to drift back to the leave position, in milliseconds
+ * @property {string} driftEasing Any CSS easing function, for drifting back to the leave position
  */
 
 /**

@@ -36,13 +36,14 @@ describe('_init() sL.settings with options and aSrchLtElsOpts', () => {
         const [first, second, third] = opts.options.aSrchLtElsOpts
         const sl = window.searchLights()._init(opts)
         expect(sl.settings.aSrchLtElsOpts).toEqual([
-            { ...first, zindex: 0, drift: 2500 },
+            { ...first, zindex: 0, drift: 2500, driftEasing: 'ease-in-out' },
             {
                 ...second,
                 easing: 'ease-out',
                 timing: 90,
                 zindex: 0,
                 drift: 2500,
+                driftEasing: 'ease-in-out',
             },
             {
                 ...third,
@@ -53,6 +54,7 @@ describe('_init() sL.settings with options and aSrchLtElsOpts', () => {
                 timing: 90,
                 zindex: 0,
                 drift: 2500,
+                driftEasing: 'ease-in-out',
             },
         ])
     })

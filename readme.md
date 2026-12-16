@@ -162,7 +162,7 @@ Positions are written as they are for the CSS [`object-position`](https://develo
 | `'left'` | On the left edge, halfway down |
 | `'calc(50% - 100px) 50%'` | 100 pixels to the left of the center |
 
-Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there.
+Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there, and [`driftEasing`](#drifting-back) how they speed up and slow down.
 
 ```javascript
 searchLights()._init({
@@ -251,9 +251,23 @@ Or for one searchlight [in your HTML](#with-html):
 ></canvas>
 ```
 
-The easing starts again every time the pointer moves, so you'll see it best when the pointer stops. The default `timing` of `90` is too quick for most curves, so try `400` or more. If the browser doesn't recognize an easing, the searchlight uses `'ease-out'`.
+The easing starts again every time the pointer moves, so you'll see it best when the pointer stops. The default `timing` of `90` is too quick for most curves, so try `400` or more. If the browser doesn't recognize an easing, the searchlight uses the default, `'ease-out'`.
 
-Searchlights drifting back to their [`leave`](#when-the-pointer-leaves) position always use `'ease-in-out'`.
+### Drifting back
+
+Searchlights that drift back to a [`leave`](#when-the-pointer-leaves) position have their own setting for this, `driftEasing`. It takes the same values, and is `'ease-in-out'` if you don't set it:
+
+```javascript
+searchLights()._init({
+    options: {
+        leave: 'center',
+        drift: 3000,
+        driftEasing: 'linear(0, 0.25 18%, 1 36%, 0.75 55%, 1 73%, 0.94 82%, 1)',
+    },
+})
+```
+
+In HTML, it's `data-sl-drift-easing`.
 
 ## Configurations
 
@@ -285,6 +299,7 @@ srchLts.options = {
     timing: 90,
     zindex: 0,
     drift: 2500,
+    driftEasing: 'ease-in-out',
 }
 
 // One entry for each searchlight
@@ -439,6 +454,7 @@ Set these in `options` to apply them to every searchlight. To apply them to one,
 | `zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
 | `leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
 | `drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
+| `driftEasing` | `string` | `'ease-in-out'` | How searchlight elements speed up and slow down as they [drift back](#drifting-back). It can be any CSS [easing function](#easing). |
 | `aSrchLtElsOpts` | `array` | red, green and blue | Only in the top-level `options`. Creates one searchlight for each entry. An entry can hold any of these options, and anything missing is taken from the top level. |
 
 ### Callbacks

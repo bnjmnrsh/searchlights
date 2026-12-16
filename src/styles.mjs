@@ -97,11 +97,16 @@ export const _fnSetBlending = function (n, sBlend) {
  *
  * @param {HTMLElement} n The element
  * @param {string} sEasing Any CSS easing function
+ * @param {string} [sFallback] used if the browser doesn't know sEasing
  */
-export const _fnSetEasing = function (n, sEasing) {
+export const _fnSetEasing = function (
+    n,
+    sEasing,
+    sFallback = _fnGetDefaults().easing
+) {
     if (!_fnIsDOM(n) || typeof sEasing !== 'string') return
-    // Browsers ignore any easing they don't know, which leaves the default
-    n.style.transitionTimingFunction = `${_fnGetDefaults().easing}`
+    // Browsers ignore any easing they don't know, which leaves the fallback
+    n.style.transitionTimingFunction = sFallback
     if (sEasing.trim()) n.style.transitionTimingFunction = sEasing
 }
 

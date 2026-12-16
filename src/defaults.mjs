@@ -4,7 +4,7 @@
  * Default options for each searchLight.
  * These are new every time, so that no two sets of searchLights share them.
  *
- * @returns {KnownLightOptions & { blur: number, dia: number, drift: number, aSrchLtElsOpts: LightEntry[] }} The defaults
+ * @returns {KnownLightOptions & { blur: number, dia: number, easing: string, drift: number, driftEasing: string, aSrchLtElsOpts: LightEntry[] }} The defaults
  */
 export const _fnGetDefaults = () => ({
     blur: 3,
@@ -22,6 +22,7 @@ export const _fnGetDefaults = () => ({
     leave: undefined,
     // How long it takes to drift back to the leave position
     drift: 2500,
+    driftEasing: 'ease-in-out',
     // Anything not set here comes from the top-level options
     aSrchLtElsOpts: [
         {

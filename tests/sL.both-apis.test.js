@@ -9,6 +9,10 @@ const withJavaScript = (aLights, oSettings = {}) =>
         options: { ...oSettings.options, aSrchLtElsOpts: aLights },
     })
 
+// Attributes have no capitals, so driftEasing is data-sl-drift-easing
+const getAttribute = (name) =>
+    `data-sl-${name.replace(/[A-Z]/g, (s) => `-${s.toLowerCase()}`)}`
+
 const addCanvases = (aLights, oSettings, nParent) => {
     const sClass = oSettings.sTargetClass?.slice(1) ?? 'searchlight'
     aLights.forEach(({ classes = [], ...oLight }) => {
@@ -16,7 +20,7 @@ const addCanvases = (aLights, oSettings, nParent) => {
         el.className = [sClass, ...classes].join(' ')
         el.hidden = true
         Object.entries(oLight).forEach(([name, value]) =>
-            el.setAttribute(`data-sl-${name}`, value)
+            el.setAttribute(getAttribute(name), value)
         )
         // In HTML the last one is on top
         nParent.prepend(el)
@@ -39,7 +43,7 @@ const withWrapper = (aLights, oSettings = {}) => {
             if (name === 'options') setAll(value)
             else if (name === 'm' || typeof value === 'function')
                 oFunctions[name] = value
-            else nWrapper.setAttribute(`data-sl-${sName}`, value)
+            else nWrapper.setAttribute(getAttribute(sName), value)
         })
     setAll(oSettings)
     addCanvases(aLights, oSettings, nWrapper)
@@ -295,6 +299,8 @@ describe('JavaScript and HTML give the same result', () => {
         ['leave', 'stay'],
         ['leave', '25% 75%'],
         ['drift', 0],
+        ['driftEasing', 'steps(5)'],
+        ['driftEasing', 'not an easing'],
         ['custom', 'tacos'],
     ])('%s: %s', (name, value) => {
         // jsdom doesn't know which CSS positions are valid

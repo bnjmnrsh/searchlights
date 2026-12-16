@@ -14,6 +14,7 @@ describe('_init() without options', () => {
             easing: 'ease-out',
             zindex: 0,
             drift: 2500,
+            driftEasing: 'ease-in-out',
         }
         expect(sl.settings).toEqual({
             ...shared,

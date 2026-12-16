@@ -4,6 +4,7 @@ import {
     _fnIsPosition,
     _fnMeasurePosition,
 } from './geometry.mjs'
+import { _fnGetDefaults } from './defaults.mjs'
 import { _fnSetEasing, _fnSetTiming } from './styles.mjs'
 /** @import { ElSettings, LightList, Point, SearchLights } from './types.mjs' */
 
@@ -78,7 +79,7 @@ export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
         )
 
         aEls.forEach(function (el) {
-            const { leave, drift } = _fnGetElSettings(el)
+            const { leave, drift, driftEasing } = _fnGetElSettings(el)
             const oHome = _fnFindPosition(leave, right - left, bottom - top)
             const oOrigin = /** @type {Point} */ (
                 mOrigins.get(el.parentElement)
@@ -90,7 +91,7 @@ export const _fnCreateLeaving = function (sL, _fnGetElSettings) {
             if (el.style.translate === sTranslate) return
 
             _fnSetTiming(el, bAtOnce ? 0 : drift)
-            _fnSetEasing(el, 'ease-in-out')
+            _fnSetEasing(el, driftEasing, _fnGetDefaults().driftEasing)
             el.style.translate = sTranslate
         })
     }
