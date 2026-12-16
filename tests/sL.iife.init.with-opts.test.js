@@ -20,6 +20,7 @@ describe('_init() with options.', () => {
                 shape: 'M0 0h10v10z',
                 leave: '25% 75%',
                 drift: 900,
+                driftEasing: 'linear',
                 aSrchLtElsOpts: [
                     {
                         classes: ['test-a', 'blue'],

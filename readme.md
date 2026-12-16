@@ -162,7 +162,7 @@ Positions are written as they are for the CSS [`object-position`](https://develo
 | `'left'` | On the left edge, halfway down |
 | `'calc(50% - 100px) 50%'` | 100 pixels to the left of the center |
 
-Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there.
+Searchlights with a position also start there, without waiting for the pointer. If only part of the parent element can be seen, the position is within that part. They keep their place if the parent element or the window changes size. `drift` sets how long they take to get there, and [`driftEasing`](#drifting-back) how they speed up and slow down.
 
 ```javascript
 searchLights()._init({
@@ -219,6 +219,56 @@ There is a second way to change what is drawn, which is to replace the plugin's 
 | A different outline in one color, with soft edges | `shape`. The plugin handles the size, color and `blur`, and each searchlight can have its own. |
 | Anything else, such as gradients, images or several colors | [`fnDraw`](#replacing-methods). You do all of the drawing, for every searchlight. |
 
+## Easing
+
+`easing` changes how a searchlight speeds up and slows down as it follows the pointer. It can be any CSS [easing function](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/easing-function):
+
+| To | Use | Example |
+| --- | --- | --- |
+| Pick a ready-made one | A keyword | `'ease-in-out'` |
+| Draw your own curve, which can go past the pointer and come back | `cubic-bezier()` | `'cubic-bezier(0.34, 1.56, 0.64, 1)'` |
+| Join up as many points as you like, such as for a bounce | `linear()` | `'linear(0, 0.25 18%, 1 36%, 0.75 55%, 1 73%, 0.94 82%, 1)'` |
+| Move in jumps | `steps()` | `'steps(5)'` |
+
+```javascript
+searchLights()._init({
+    options: {
+        easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        timing: 600,
+    },
+})
+```
+
+Or for one searchlight [in your HTML](#with-html):
+
+```html
+<canvas
+    class="searchlight"
+    data-sl-color="gold"
+    data-sl-easing="cubic-bezier(0.34, 1.56, 0.64, 1)"
+    data-sl-timing="600"
+    hidden
+></canvas>
+```
+
+The easing starts again every time the pointer moves, so you'll see it best when the pointer stops. The default `timing` of `90` is too quick for most curves, so try `400` or more. If the browser doesn't recognize an easing, the searchlight uses the default, `'ease-out'`.
+
+### Drifting back
+
+Searchlights that drift back to a [`leave`](#when-the-pointer-leaves) position have their own setting for this, `driftEasing`. It takes the same values, and is `'ease-in-out'` if you don't set it:
+
+```javascript
+searchLights()._init({
+    options: {
+        leave: 'center',
+        drift: 3000,
+        driftEasing: 'linear(0, 0.25 18%, 1 36%, 0.75 55%, 1 73%, 0.94 82%, 1)',
+    },
+})
+```
+
+In HTML, it's `data-sl-drift-easing`.
+
 ## Configurations
 
 There are two ways to set up your searchlights:
@@ -249,6 +299,7 @@ srchLts.options = {
     timing: 90,
     zindex: 0,
     drift: 2500,
+    driftEasing: 'ease-in-out',
 }
 
 // One entry for each searchlight
@@ -399,10 +450,11 @@ Set these in `options` to apply them to every searchlight. To apply them to one,
 | `blend` | `string` | `'screen'` | Sets the CSS `mix-blend-mode` of searchlight elements. [Full list of blending mode keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/mix-blend-mode). |
 | `opacity` | `float` | `0.8` | Sets the inline CSS `opacity` of searchlight elements. CSS uses values between `0` and `1`. |
 | `timing` | `int` | `90` | Sets the inline CSS `transition-duration` of searchlight elements in milliseconds. When setting up custom pointers, use varying `timing` values to create different effects. |
-| `easing` | `string` | `'ease-out'` | Sets the inline CSS `transition-timing-function` of searchlight elements. [Full list of keyword values](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function). |
+| `easing` | `string` | `'ease-out'` | Sets the inline CSS `transition-timing-function` of searchlight elements. Use a keyword, such as `'linear'`, or your own [easing function](#easing). |
 | `zindex` | `int` | `0` | Sets the inline CSS `z-index` of searchlight elements. |
 | `leave` | `string` | `undefined` | What searchlight elements do [when the pointer leaves](#when-the-pointer-leaves): `'fade'`, `'stay'`, `'center'`, or any other CSS position, such as `'25% 75%'`. If not set, it depends on `bEnableShowHide`. |
 | `drift` | `int` | `2500` | How long searchlight elements take to drift back to their `leave` position, in milliseconds. |
+| `driftEasing` | `string` | `'ease-in-out'` | How searchlight elements speed up and slow down as they [drift back](#drifting-back). It can be any CSS [easing function](#easing). |
 | `aSrchLtElsOpts` | `array` | red, green and blue | Only in the top-level `options`. Creates one searchlight for each entry. An entry can hold any of these options, and anything missing is taken from the top level. |
 
 ### Callbacks

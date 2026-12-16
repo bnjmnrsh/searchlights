@@ -1,3 +1,4 @@
+import { _fnGetDefaults } from './defaults.mjs'
 import { _fnIsDOM } from './dom.mjs'
 /** @import { SearchLights } from './types.mjs' */
 
@@ -95,11 +96,18 @@ export const _fnSetBlending = function (n, sBlend) {
  * Set an element's easing (transitionTimingFunction)
  *
  * @param {HTMLElement} n The element
- * @param {string} sEasing CSS transition-timing-function
+ * @param {string} sEasing Any CSS easing function
+ * @param {string} [sFallback] used if the browser doesn't know sEasing
  */
-export const _fnSetEasing = function (n, sEasing) {
+export const _fnSetEasing = function (
+    n,
+    sEasing,
+    sFallback = _fnGetDefaults().easing
+) {
     if (!_fnIsDOM(n) || typeof sEasing !== 'string') return
-    n.style.transitionTimingFunction = sEasing
+    // Browsers ignore any easing they don't know, which leaves the fallback
+    n.style.transitionTimingFunction = sFallback
+    if (sEasing.trim()) n.style.transitionTimingFunction = sEasing
 }
 
 /**

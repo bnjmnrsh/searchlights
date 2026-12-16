@@ -20,6 +20,7 @@ describe('_init() with options, no aSrchLtElsOpts', () => {
             shape: undefined,
             leave: 'fade',
             drift: 2500,
+            driftEasing: 'ease-in-out',
             food: 'tacos',
             z: '1',
         }
